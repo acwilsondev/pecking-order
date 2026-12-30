@@ -156,8 +156,8 @@ compare(db, userA, userB, topicId): Promise<{ item; a: RankedEntry; b: RankedEnt
 
 **Interfaces — Produces:** `/auth/login`, `/auth/callback`. Config: `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_NAME` (default "SSO"), `OIDC_ADMIN_GROUP` (default `admins`). Scopes: `openid profile email groups`.
 
-- [ ] Write failing tests against a small in-process OIDC server in `tests/support/oidc.ts`: first sign-in creates a user; the second reuses it by subject; groups are read from the userinfo endpoint; membership of `admins` sets the admin role; signing in after removal from the group clears it; a wrong state or nonce is refused; a username already used by a password account gets a numeric suffix and never links to that account; a disabled user is refused.
-- [ ] Implement with openid-client using PKCE, state and nonce. Fetch the provider's metadata on first use, so the app starts while Authelia is down. Tests pass. Commit.
+- [x] Write failing tests against a small in-process OIDC server in `tests/support/oidc.ts`: first sign-in creates a user; the second reuses it by subject; groups are read from the userinfo endpoint; membership of `admins` sets the admin role; signing in after removal from the group clears it; a wrong state or nonce is refused; a username already used by a password account gets a numeric suffix and never links to that account; a disabled user is refused.
+- [x] Implement with openid-client using PKCE, state and nonce. Fetch the provider's metadata on first use, so the app starts while Authelia is down. Tests pass. Commit.
 
 ### Task 7: Add-and-rank flow
 
