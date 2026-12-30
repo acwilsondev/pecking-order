@@ -85,7 +85,7 @@ score(bucket: Bucket, index: number, count: number): number
 SCORES_VISIBLE_FROM = 5
 ```
 
-- [ ] Write failing tests:
+- [x] Write failing tests:
 ```ts
 expect(opponentIndex(start(0))).toBeNull();
 // for every n in 0..100 and every target index: answering truthfully lands on the target
@@ -97,7 +97,7 @@ expect([0,1,2,3,4].map(i => score('liked', i, 5))).toEqual([10, 9.2, 8.4, 7.5, 6
 expect([score('fine',0,2), score('fine',1,2)]).toEqual([6.6, 3.4]);
 expect([score('disliked',0,2), score('disliked',1,2)]).toEqual([3.3, 0]);
 ```
-- [ ] Implement. Compute scores in tenths (integers) with ties rounded half up, so floating point cannot change a result. Tests pass. Commit.
+- [x] Implement. Compute scores in tenths (integers) with ties rounded half up, so floating point cannot change a result. Tests pass. Commit.
 
 ### Task 3: Topics and items
 
