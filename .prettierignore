@@ -1,0 +1,10 @@
+build/
+.svelte-kit/
+.superpowers/
+.pane/
+.pgdata/
+test-results/
+playwright-report/
+docs/
+drizzle/
+package-lock.json

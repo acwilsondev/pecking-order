@@ -6,3 +6,6 @@ build/
 !.env.example
 test-results/
 playwright-report/
+.pgdata/
+.pane/
+.superpowers/
