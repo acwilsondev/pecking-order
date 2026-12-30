@@ -2,13 +2,15 @@ import { error, redirect } from '@sveltejs/kit';
 import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import { clearSessionCookie, SESSION_COOKIE, setSessionCookie } from '#lib/server/auth/cookie.ts';
 import { validateSession } from '#lib/server/auth/session.ts';
-import { readConfig } from '#lib/server/config.ts';
+import { proxyWarning, readConfig } from '#lib/server/config.ts';
 import { closeDb, getDb } from '#lib/server/db/app.ts';
 import { runMigrations } from '#lib/server/db/migrate.ts';
 import { describeError } from '#lib/server/log.ts';
 
 export const init: ServerInit = async () => {
 	await runMigrations(readConfig().databaseUrl);
+	const warning = proxyWarning();
+	if (warning) console.warn(warning);
 	// The server has stopped listening; open connections would keep the process alive.
 	process.once('sveltekit:shutdown', () => void closeDb());
 };

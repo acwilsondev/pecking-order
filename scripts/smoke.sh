@@ -52,6 +52,17 @@ expect "$(docker compose exec -T app printenv ADDRESS_HEADER)" x-forwarded-for '
 expect "$(docker compose exec -T app printenv XFF_DEPTH)" 2 'XFF_DEPTH'
 up
 
+# The README's way of closing the app's port behind a proxy on the same machine.
+outside=$(hostname -I | awk '{print $1}')
+reaches() { curl -sS -o /dev/null --max-time 5 "http://$1:$APP_PORT/healthz"; }
+reaches "$outside" || { echo "the default port should answer on $outside" >&2; exit 1; }
+printf 'APP_PORT=127.0.0.1:3000\n' >"$work/loopback.env"
+docker compose --env-file "$work/loopback.env" up -d --wait --wait-timeout 120
+expect "$(docker compose port app 3000)" 127.0.0.1:3000 'the published address'
+reaches 127.0.0.1 || { echo 'the loopback address should answer' >&2; exit 1; }
+if reaches "$outside"; then echo "still reachable on $outside" >&2; exit 1; fi
+up
+
 expect "$(post /setup)" 303 'setup'
 signs_in
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readConfig } from './config.ts';
+import { proxyWarning, readConfig } from './config.ts';
 
 const base = { DATABASE_URL: 'postgres://u:p@localhost:5432/db' };
 const oidc = {
@@ -25,6 +25,22 @@ describe('configuration', () => {
 			oidc: { name: 'SSO', adminGroup: 'admins' }
 		});
 		expect(readConfig({ ...base, ...oidc, PASSWORD_LOGIN: 'true' }).passwordLogin).toBe(true);
+	});
+
+	const live = { ...base, ORIGIN: 'https://rank.example.com' };
+
+	it('warns when an https app with passwords has no address header', () => {
+		expect(proxyWarning(live)).toMatch(/ADDRESS_HEADER/);
+		expect(proxyWarning({ ...live, ADDRESS_HEADER: '' })).toMatch(/ADDRESS_HEADER/);
+	});
+
+	it.each([
+		['the address header is set', { ...live, ADDRESS_HEADER: 'x-forwarded-for' }],
+		['the app is on plain http', { ...base, ORIGIN: 'http://localhost:3000' }],
+		['there is no ORIGIN', base],
+		['passwords are off', { ...base, ...oidc }]
+	])('does not warn when %s', (_, env) => {
+		expect(proxyWarning(env)).toBeNull();
 	});
 
 	it.each([

@@ -71,3 +71,13 @@ export function readConfig(env: Record<string, string | undefined> = process.env
 		oidc
 	};
 }
+
+/**
+ * An https app sits behind a proxy. Without ADDRESS_HEADER it sees only the proxy's address,
+ * so everyone shares one limit on failed sign-ins.
+ */
+export function proxyWarning(env: Record<string, string | undefined> = process.env): string | null {
+	const { passwordLogin, secureCookies } = readConfig(env);
+	if (!passwordLogin || !secureCookies || env.ADDRESS_HEADER) return null;
+	return 'ADDRESS_HEADER is not set. Behind a reverse proxy, everyone then shares one limit on failed sign-ins, so one stranger can block them all. See "Behind a reverse proxy" in the README.';
+}

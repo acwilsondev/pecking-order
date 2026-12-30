@@ -35,6 +35,8 @@ that page becomes the admin.
 `ORIGIN` has to be exactly what people type, including the port: forms sent from any other
 address are refused. To reach the app from other devices, put it behind a reverse proxy that
 serves HTTPS and set `ORIGIN=https://rank.example.com`. Phones only install it over HTTPS.
+**Set the proxy up as in [Behind a reverse proxy](#behind-a-reverse-proxy)**, or one stranger can
+block everyone's password sign-in.
 
 Instead of building, you can use the image published from `main`,
 `ghcr.io/<owner>/pecking-order`, tagged `latest` and by commit hash: set
@@ -51,7 +53,7 @@ With Compose, set these in `.env`. An empty value counts as unset.
 | --------------------- | -------------------------------------- | --------------------------------------------------------------------- |
 | `POSTGRES_PASSWORD`   | required                               | Password of the Compose database. Letters and digits only.            |
 | `ORIGIN`              | `http://localhost:3000`                | The address of the app. `https` also marks the session cookie secure. |
-| `APP_PORT`            | `3000`                                 | Port on the host that Compose publishes.                              |
+| `APP_PORT`            | `3000`                                 | Port Compose publishes, or `address:port`.                            |
 | `PECKING_ORDER_IMAGE` | `pecking-order`                        | Image Compose builds or pulls.                                        |
 | `PASSWORD_LOGIN`      | `true`, or `false` with single sign-on | Whether people can sign in with a password.                           |
 | `OIDC_ISSUER`         | unset                                  | Address of your OpenID Connect provider.                              |
@@ -87,6 +89,20 @@ one limit**: one person's wrong guesses can stop others from signing in.
 right. A wrong setting lets clients fake their address** and guess without limit. If people can
 also reach the app's port directly, don't set them. Leave a line out rather than leaving it
 empty.
+
+### Close the app's port
+
+Compose publishes the app's port on every network interface. With the proxy on the same machine,
+publish it on the loopback address only, in `.env`, and point the proxy there:
+
+```sh
+APP_PORT=127.0.0.1:3000
+```
+
+Then run `docker compose up -d` again. Use Docker 28 or newer: older versions can still let
+machines on the same network reach such a port. A proxy that runs in a container can't reach the
+host's loopback address; connect it to the app's Compose network instead. A proxy on another
+machine needs the port published, so allow only that machine through your firewall.
 
 ## Single sign-on
 
