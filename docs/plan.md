@@ -165,9 +165,9 @@ compare(db, userA, userB, topicId): Promise<{ item; a: RankedEntry; b: RankedEnt
 
 Flow: name and extra fields → "Is it this one?" when names match, with "No, add a new one" → "How was it?" with **Liked it / It was fine / Didn't like it** → "Which did you prefer?" with two large buttons, **Too close to call** and **Undo** → result showing rank and score, with note and date → list. "Want to try" is offered beside ranking at the first step.
 
-- [ ] Write failing Playwright tests at 390x844: rank five restaurants and check the order and scores; reuse an existing item through the prompt; undo steps back one matchup, and from the first returns to the bucket choice; leaving mid-matchup leaves the list unchanged; a list changed in a second browser context shows "Your list changed. Start this one again."; the whole flow works by keyboard.
-- [ ] Implement with the ranking saved when the last matchup is answered; note and date save separately from the result screen. Tests pass.
-- [ ] Take screenshots of each step in light and dark, look at them, and fix what is off. Commit.
+- [x] Write failing Playwright tests at 390x844: rank five restaurants and check the order and scores; reuse an existing item through the prompt; undo steps back one matchup, and from the first returns to the bucket choice; leaving mid-matchup leaves the list unchanged; a list changed in a second browser context shows "Your list changed. Start this one again."; the whole flow works by keyboard.
+- [x] Implement with the ranking saved when the last matchup is answered; note and date save separately from the result screen. Tests pass.
+- [x] Take screenshots of each step in light and dark, look at them, and fix what is off. Commit.
 
 ### Task 8: Lists, compare and admin screens
 
