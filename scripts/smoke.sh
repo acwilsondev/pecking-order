@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Starts the compose stack from nothing and checks it: setup, restart, backup and restore,
+# a non-root app and the memory both containers use when idle. Used by CI.
+set -euo pipefail
+
+export POSTGRES_PASSWORD=smoke-test-only
+export ORIGIN=http://localhost:3000
+APP_PORT=3000
+PASSWORD='smoke test password'
+LIMIT_MB=250
+work=$(mktemp -d)
+
+trap 'status=$?; [ $status -ne 0 ] && docker compose logs; docker compose down -v; rm -rf "$work"' EXIT
+
+up() { docker compose up -d --wait --wait-timeout 120; }
+
+# A form post as a browser would send it. Prints the status code.
+post() {
+	curl -sS -o "$work/body" -w '%{http_code}' -c "$work/cookies" -b "$work/cookies" \
+		-H "Origin: $ORIGIN" -H 'Accept: text/html' \
+		--data-urlencode "username=smoke" --data-urlencode "password=$PASSWORD" "$ORIGIN$1"
+}
+
+expect() {
+	[ "$1" = "$2" ] || { echo "$3: expected $2, got $1" >&2; cat "$work/body" >&2 || true; exit 1; }
+}
+
+signs_in() {
+	rm -f "$work/cookies"
+	expect "$(post /login)" 303 'sign in'
+	curl -sS -b "$work/cookies" "$ORIGIN/" | grep -q 'What are you ranking?'
+}
+
+up
+expect "$(curl -sS "$ORIGIN/healthz")" ok 'health check'
+expect "$(docker compose exec -T app id -u)" 1000 'the app user'
+
+expect "$(post /setup)" 303 'setup'
+signs_in
+
+docker compose down
+up
+signs_in
+echo 'Data survived a restart.'
+
+# The backup and restore commands from the README.
+docker compose exec -T db pg_dump -U pecking -d pecking --clean --if-exists >"$work/backup.sql"
+docker compose down -v
+docker compose up -d --wait db
+docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U pecking -d pecking <"$work/backup.sql" >/dev/null
+up
+signs_in
+echo 'Backup restored into an empty volume.'
+
+echo 'Waiting 60 seconds before measuring idle memory.'
+sleep 60
+docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $(docker compose ps -q) | tee "$work/stats"
+total=$(awk '{
+	value = $2; unit = $2
+	sub(/[A-Za-z]+$/, "", value); sub(/^[0-9.]+/, "", unit)
+	factor = unit == "GiB" ? 1073741824 : unit == "MiB" ? 1048576 : unit == "KiB" ? 1024 : 1
+	bytes += value * factor
+} END { printf "%.0f", bytes / 1000000 }' "$work/stats")
+
+summary="Idle memory on $(uname -m): ${total} MB of ${LIMIT_MB} MB allowed. $(tr '\n' ';' <"$work/stats")"
+echo "$summary"
+[ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "$summary" >>"$GITHUB_STEP_SUMMARY"
+echo "::notice title=Idle memory::$summary"
+[ "$total" -le "$LIMIT_MB" ] || { echo 'Over the memory limit.' >&2; exit 1; }
