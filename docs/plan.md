@@ -115,10 +115,10 @@ updateItem(db, id: string, input: { name; fields }): Promise<Item>
 deleteItem(db, actor: User, id: string): Promise<void>   // throws Forbidden
 ```
 
-- [ ] Write failing tests: `"  joe's   PIZZA "` matches `Joe's Pizza`; the same name in another topic does not match; `confirmedNew: true` creates a second item; `"   "` is refused; a name of emoji or accented letters is kept; names over 200 characters are refused; a non-number in a number field is refused; adding to an archived topic is refused.
-- [ ] Write failing tests for fields: after a field is removed from a topic, its old values remain in `items.fields`, `updateItem` preserves them, and reads still work; a field's key does not change when its label does; a stored value that no longer fits a changed type does not break reads.
-- [ ] Write failing tests for deletion: the creator can delete an item nobody else has ranked or saved; if someone else has, only an admin can; a non-creator cannot.
-- [ ] Implement. Tests pass. Commit.
+- [x] Write failing tests: `"  joe's   PIZZA "` matches `Joe's Pizza`; the same name in another topic does not match; `confirmedNew: true` creates a second item; `"   "` is refused; a name of emoji or accented letters is kept; names over 200 characters are refused; a non-number in a number field is refused; adding to an archived topic is refused.
+- [x] Write failing tests for fields: after a field is removed from a topic, its old values remain in `items.fields`, `updateItem` preserves them, and reads still work; a field's key does not change when its label does; a stored value that no longer fits a changed type does not break reads.
+- [x] Write failing tests for deletion: the creator can delete an item nobody else has ranked or saved; if someone else has, only an admin can; a non-creator cannot.
+- [x] Implement. Tests pass. Commit.
 
 ### Task 4: Rankings, want list and compare
 
