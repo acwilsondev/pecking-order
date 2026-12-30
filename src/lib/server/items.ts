@@ -1,0 +1,150 @@
+import { and, asc, eq, ne, sql } from 'drizzle-orm';
+import type { Db } from './db/index.ts';
+import {
+	items,
+	rankings,
+	wants,
+	type FieldDef,
+	type FieldValues,
+	type Item,
+	type User
+} from './db/schema.ts';
+import { Forbidden, InputError, NotFound } from './errors.ts';
+import { cleanText, isId } from './input.ts';
+import { assertOpen, getTopic } from './topics.ts';
+
+export type RawFields = Record<string, string | number | undefined>;
+
+/** What two names must share to be offered as the same thing. */
+export function nameKey(name: string): string {
+	return (
+		name
+			.normalize('NFKC')
+			.trim()
+			.replace(/\s+/g, ' ')
+			// Phones type curly apostrophes; keyboards type straight ones.
+			.replace(/[‘’]/g, "'")
+			.toLowerCase()
+	);
+}
+
+function fieldValue(def: FieldDef, text: string): string | number {
+	const value = cleanText(text, def.label, 200);
+	if (def.type === 'text') return value;
+	const number = Number(value);
+	if (!Number.isFinite(number)) throw new InputError(`${def.label} has to be a number.`);
+	return number;
+}
+
+/**
+ * Applies what was typed to the stored values. Values of removed fields stay, as does a value
+ * left unchanged even when it no longer fits the field's type.
+ */
+function mergeFields(defs: FieldDef[], input: RawFields, stored: FieldValues = {}): FieldValues {
+	const merged: FieldValues = { ...stored };
+	for (const def of defs) {
+		const raw = input[def.key];
+		if (raw === undefined) continue;
+		const text = String(raw).trim();
+		if (!text) delete merged[def.key];
+		else if (String(stored[def.key]) !== text) merged[def.key] = fieldValue(def, text);
+	}
+	return merged;
+}
+
+export async function getItem(db: Db, id: string): Promise<Item> {
+	const [item] = isId(id) ? await db.select().from(items).where(eq(items.id, id)) : [];
+	if (!item) throw new NotFound('No such item.');
+	return item;
+}
+
+export function findExact(db: Db, topicId: string, name: string): Promise<Item[]> {
+	return db
+		.select()
+		.from(items)
+		.where(and(eq(items.topicId, topicId), eq(items.nameKey, nameKey(name))))
+		.orderBy(asc(items.createdAt));
+}
+
+export async function createItem(
+	db: Db,
+	userId: string,
+	input: { topicId: string; name: string; fields: RawFields; confirmedNew: boolean }
+): Promise<{ kind: 'created'; item: Item } | { kind: 'exists'; matches: Item[] }> {
+	const topic = await getTopic(db, input.topicId);
+	assertOpen(topic);
+	const name = cleanText(input.name, 'The name', 200);
+	const key = nameKey(name);
+	const fields = mergeFields(topic.fields, input.fields);
+
+	return db.transaction(async (tx) => {
+		// Two adds of one name at once (a double tap) must not both see it as new.
+		await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`item:${topic.id}:${key}`}))`);
+		if (!input.confirmedNew) {
+			const matches = await findExact(tx, topic.id, name);
+			if (matches.length) return { kind: 'exists' as const, matches };
+		}
+		const [item] = await tx
+			.insert(items)
+			.values({ topicId: topic.id, name, nameKey: key, fields, createdBy: userId })
+			.returning();
+		return { kind: 'created' as const, item: item! };
+	});
+}
+
+export async function updateItem(
+	db: Db,
+	id: string,
+	input: { name: string; fields: RawFields }
+): Promise<Item> {
+	const item = await getItem(db, id);
+	const topic = await getTopic(db, item.topicId);
+	assertOpen(topic);
+	const name = cleanText(input.name, 'The name', 200);
+	const [updated] = await db
+		.update(items)
+		.set({
+			name,
+			nameKey: nameKey(name),
+			fields: mergeFields(topic.fields, input.fields, item.fields)
+		})
+		.where(eq(items.id, item.id))
+		.returning();
+	if (!updated) throw new NotFound('No such item.');
+	return updated;
+}
+
+/** Whether somebody other than `userId` has ranked or saved the item. */
+export async function usedByOthers(db: Db, itemId: string, userId: string): Promise<boolean> {
+	const [ranked] = await db
+		.select({ userId: rankings.userId })
+		.from(rankings)
+		.where(and(eq(rankings.itemId, itemId), ne(rankings.userId, userId)))
+		.limit(1);
+	const [saved] = await db
+		.select({ userId: wants.userId })
+		.from(wants)
+		.where(and(eq(wants.itemId, itemId), ne(wants.userId, userId)))
+		.limit(1);
+	return Boolean(ranked ?? saved);
+}
+
+export async function deleteItem(db: Db, actor: User, id: string): Promise<void> {
+	const item = await getItem(db, id);
+	assertOpen(await getTopic(db, item.topicId));
+	await db.transaction(async (tx) => {
+		// Holds off rankings of this item until the check and the delete are both done.
+		await tx.select().from(items).where(eq(items.id, item.id)).for('update');
+		if (!actor.isAdmin) {
+			if (item.createdBy !== actor.id) {
+				throw new Forbidden('Only the person who added it, or an admin, can delete this.');
+			}
+			if (await usedByOthers(tx, item.id, actor.id)) {
+				throw new Forbidden(
+					'Someone else has ranked or saved this, so only an admin can delete it.'
+				);
+			}
+		}
+		await tx.delete(items).where(eq(items.id, item.id));
+	});
+}
