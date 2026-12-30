@@ -148,9 +148,9 @@ compare(db, userA, userB, topicId): Promise<{ item; a: RankedEntry; b: RankedEnt
 
 **Interfaces — Produces:** `hashPassword`, `verifyPassword`, `createSession(db, userId): Promise<{ token; expiresAt }>`, `validateSession(db, token): Promise<User | null>`, `endSession`, `event.locals.user`. Config `PASSWORD_LOGIN` defaults to `true`, or to `false` when OIDC is configured. Sessions last 30 days, renewed when under 15 remain. The cookie is HttpOnly, SameSite=Lax, and Secure when `ORIGIN` is https. Only a SHA-256 of the token is stored.
 
-- [ ] Write failing tests: `/setup` creates an admin only while there are no users, and two simultaneous setups create one; `/setup` is 404 when password login is off; a wrong password and an unknown user get the same message; the 6th failure for a username within 15 minutes is refused; a disabled user's existing session stops working; passwords under 10 characters are refused.
-- [ ] Write a failing test that walks every route file and asserts that an anonymous request is redirected or refused unless the route is on the public list, and that a non-admin gets 403 for every `/admin` load and action.
-- [ ] Implement sign-in, sign-out, `/setup`, change own password, and `/admin/users` (create, disable, reset password, toggle admin). The last enabled admin cannot be disabled or demoted. Tests pass. Commit.
+- [x] Write failing tests: `/setup` creates an admin only while there are no users, and two simultaneous setups create one; `/setup` is 404 when password login is off; a wrong password and an unknown user get the same message; the 6th failure for a username within 15 minutes is refused; a disabled user's existing session stops working; passwords under 10 characters are refused.
+- [x] Write a failing test that walks every route file and asserts that an anonymous request is redirected or refused unless the route is on the public list, and that a non-admin gets 403 for every `/admin` load and action.
+- [x] Implement sign-in, sign-out, `/setup`, change own password, and `/admin/users` (create, disable, reset password, toggle admin). The last enabled admin cannot be disabled or demoted. Tests pass. Commit.
 
 ### Task 6: Single sign-on
 
