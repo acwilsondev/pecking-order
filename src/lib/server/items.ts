@@ -11,6 +11,7 @@ import {
 } from './db/schema.ts';
 import { Forbidden, InputError, NotFound } from './errors.ts';
 import { cleanText, isId } from './input.ts';
+import { lockTopic, renumber } from './lists.ts';
 import { assertOpen, getTopic } from './topics.ts';
 
 export type RawFields = Record<string, string | number | undefined>;
@@ -133,6 +134,8 @@ export async function deleteItem(db: Db, actor: User, id: string): Promise<void>
 	const item = await getItem(db, id);
 	assertOpen(await getTopic(db, item.topicId));
 	await db.transaction(async (tx) => {
+		// Nobody's list in this topic moves while this item leaves all of them.
+		await lockTopic(tx, item.topicId);
 		// Holds off rankings of this item until the check and the delete are both done.
 		await tx.select().from(items).where(eq(items.id, item.id)).for('update');
 		if (!actor.isAdmin) {
@@ -145,6 +148,11 @@ export async function deleteItem(db: Db, actor: User, id: string): Promise<void>
 				);
 			}
 		}
+		const ranked = await tx
+			.select({ userId: rankings.userId, bucket: rankings.bucket })
+			.from(rankings)
+			.where(eq(rankings.itemId, item.id));
 		await tx.delete(items).where(eq(items.id, item.id));
+		for (const list of ranked) await renumber(tx, list.userId, item.topicId, list.bucket);
 	});
 }
