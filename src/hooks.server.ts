@@ -1,7 +1,34 @@
-import type { ServerInit } from '@sveltejs/kit/hooks';
-import { databaseUrl } from '#lib/server/config.ts';
+import { error, redirect } from '@sveltejs/kit';
+import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
+import { clearSessionCookie, SESSION_COOKIE, setSessionCookie } from '#lib/server/auth/cookie.ts';
+import { validateSession } from '#lib/server/auth/session.ts';
+import { readConfig } from '#lib/server/config.ts';
+import { getDb } from '#lib/server/db/app.ts';
 import { runMigrations } from '#lib/server/db/migrate.ts';
 
 export const init: ServerInit = async () => {
-	await runMigrations(databaseUrl());
+	await runMigrations(readConfig().databaseUrl);
+};
+
+const PUBLIC = /^\/(login|setup|healthz|auth\/.*)\/?$/;
+
+export const handle: Handle = async ({ event, resolve }) => {
+	const { pathname } = event.url;
+	// The health check must answer for itself when the database is down.
+	if (pathname === '/healthz') return resolve(event);
+
+	const token = event.cookies.get(SESSION_COOKIE);
+	const user = token ? await validateSession(getDb(), token) : null;
+	event.locals.user = user;
+	// Sending the cookie again keeps it alive as long as the session it names.
+	if (token && user) setSessionCookie(event.cookies, token);
+	else if (token) clearSessionCookie(event.cookies);
+
+	if (!user && !PUBLIC.test(pathname)) redirect(303, '/login');
+	if (/^\/admin(\/|$)/.test(pathname) && !user?.isAdmin) error(403, 'Only an admin can see this.');
+
+	const response = await resolve(event);
+	// Pages hold people's lists: nothing between here and the reader may keep a copy.
+	response.headers.set('cache-control', 'private, no-store');
+	return response;
 };

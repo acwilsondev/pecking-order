@@ -1,5 +1,11 @@
+import type { User } from '#lib/server/db/schema.ts';
+
 declare global {
-	namespace App {}
+	namespace App {
+		interface Locals {
+			user: User | null;
+		}
+	}
 }
 
 export {};

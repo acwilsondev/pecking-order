@@ -1,0 +1,35 @@
+import { error, redirect } from '@sveltejs/kit';
+import { setSessionCookie } from '#lib/server/auth/cookie.ts';
+import { createSession } from '#lib/server/auth/session.ts';
+import { hasUsers, signIn } from '#lib/server/auth/users.ts';
+import { readConfig } from '#lib/server/config.ts';
+import { getDb } from '#lib/server/db/app.ts';
+import { attempt, text } from '#lib/server/http.ts';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ locals, url }) => {
+	if (locals.user) redirect(303, '/');
+	const { passwordLogin, oidc } = readConfig();
+	if (passwordLogin && !(await hasUsers(getDb()))) redirect(303, '/setup');
+	return {
+		passwordLogin,
+		provider: oidc?.name ?? null,
+		failed: url.searchParams.has('failed')
+	};
+};
+
+export const actions: Actions = {
+	default: async ({ request, cookies }) => {
+		if (!readConfig().passwordLogin) error(404, 'Password sign-in is off.');
+		const form = await request.formData();
+		const username = text(form, 'username');
+		return attempt(
+			async () => {
+				const user = await signIn(getDb(), username, text(form, 'password'));
+				setSessionCookie(cookies, (await createSession(getDb(), user.id)).token);
+				redirect(303, '/');
+			},
+			{ username }
+		);
+	}
+};
