@@ -136,7 +136,7 @@ The backup holds password hashes and everyone's notes, so keep it somewhere priv
 
 ## Development
 
-You need Node 22.18 or newer. Tests and local development use an embedded Postgres 18, so Docker
+You need Node 22.17 or newer. Tests and local development use an embedded Postgres 18, so Docker
 is not needed.
 
 ```sh

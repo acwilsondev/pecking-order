@@ -179,9 +179,9 @@ Flow: name and extra fields → "Is it this one?" when names match, with "No, ad
 
 ### Task 9: Install, package and document
 
-- [ ] Add a web manifest, icons, and a service worker that caches only static assets. Test that signed-in pages are never cached.
-- [ ] Write a multi-stage `Dockerfile` (non-root, `HEALTHCHECK` on `/healthz`) and `compose.yaml` with the app, `postgres:18`, a named volume and an `.env.example` without real secrets.
-- [ ] Write `ci.yml` with separate parallel jobs for check and lint, unit, database, and browser tests, plus an image job that builds both platforms on native runners, starts the compose stack, waits for `/healthz`, signs up through `/setup`, restarts, checks the data survived, and prints idle memory for both containers. Fail over 250 MB.
-- [ ] Publish the image only from `main`, tagged with the commit hash and `latest`.
-- [ ] Write the README: what it is, quick start, every environment variable, Authelia client example with placeholder values, backup and restore with `pg_dump`.
-- [ ] Run every local check and test. Commit.
+- [x] Add a web manifest, icons, and a service worker that caches only static assets. Test that signed-in pages are never cached.
+- [x] Write a multi-stage `Dockerfile` (non-root, `HEALTHCHECK` on `/healthz`) and `compose.yaml` with the app, `postgres:18`, a named volume and an `.env.example` without real secrets.
+- [x] Write `ci.yml` with separate parallel jobs for check and lint, unit, database, and browser tests, plus an image job that builds both platforms on native runners, starts the compose stack, waits for `/healthz`, signs up through `/setup`, restarts, checks the data survived, and prints idle memory for both containers. Fail over 250 MB.
+- [x] Publish the image only from `main`, tagged with the commit hash and `latest`.
+- [x] Write the README: what it is, quick start, every environment variable, Authelia client example with placeholder values, backup and restore with `pg_dump`.
+- [x] Run every local check and test. Commit.
