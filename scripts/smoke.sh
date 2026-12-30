@@ -38,6 +38,10 @@ expect "$(docker compose exec -T app id -u)" 1000 'the app user'
 expect "$(post /setup)" 303 'setup'
 signs_in
 
+# Stopping has to be clean: exit code 137 would mean Docker had to kill the app.
+docker compose stop app
+expect "$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -aq app)")" 0 'exit code on stop'
+
 docker compose down
 up
 signs_in
