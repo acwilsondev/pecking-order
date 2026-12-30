@@ -173,9 +173,9 @@ Flow: name and extra fields → "Is it this one?" when names match, with "No, ad
 
 **Interfaces — Consumes:** Tasks 3–5. **Produces:** `/t/[slug]` tabs (done, want, compare), `/t/[slug]/item/[id]`, `/admin/topics`, `/account`.
 
-- [ ] Write failing Playwright tests: filter a list by an extra field; rank an item straight from the want list and see it leave; re-rank, remove, and edit a note; open another person's list and the shared items side by side; an admin adds a topic with a custom field and its own labels, then archives it; an archived topic leaves the home page but its lists open by link, read-only; a non-admin sees no admin links; a name containing `<script>` shows as text.
-- [ ] Implement, including empty states that say what to do next. Tests pass.
-- [ ] Take and check screenshots as in Task 7. Commit.
+- [x] Write failing Playwright tests: filter a list by an extra field; rank an item straight from the want list and see it leave; re-rank, remove, and edit a note; open another person's list and the shared items side by side; an admin adds a topic with a custom field and its own labels, then archives it; an archived topic leaves the home page but its lists open by link, read-only; a non-admin sees no admin links; a name containing `<script>` shows as text.
+- [x] Implement, including empty states that say what to do next. Tests pass.
+- [x] Take and check screenshots as in Task 7. Commit.
 
 ### Task 9: Install, package and document
 
