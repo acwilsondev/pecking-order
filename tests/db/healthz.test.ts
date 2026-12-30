@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { closeDb } from '#lib/server/db/app.ts';
 import { GET } from '../../src/routes/healthz/+server';
-import { freePort } from '../support/pg-server';
+import { freePort } from '../support/port';
 import { testDb } from '../support/pg';
 
 afterAll(() => closeDb());

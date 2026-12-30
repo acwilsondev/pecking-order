@@ -15,7 +15,7 @@ export function requireAdmin(locals: App.Locals): User {
 }
 
 /** For form actions: what the user can fix comes back to the form. */
-export async function attempt<T, E extends Record<string, string>>(
+export async function attempt<T, E extends Record<string, unknown>>(
 	run: () => T | Promise<T>,
 	extra?: E
 ) {

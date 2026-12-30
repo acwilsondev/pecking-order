@@ -256,3 +256,63 @@ ol.plain {
 	clip-path: inset(50%);
 	white-space: nowrap;
 }
+
+/* A row in a list of topics or items. */
+.entry {
+	justify-content: flex-start;
+	text-align: left;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 60px;
+	padding: 10px 14px;
+	background: var(--box);
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	color: var(--text);
+}
+
+.entry small {
+	display: block;
+	color: var(--muted);
+}
+
+.grow {
+	flex: 1;
+	min-width: 0;
+}
+
+.icon {
+	font-size: 28px;
+}
+
+.position {
+	min-width: 1.6em;
+	text-align: center;
+	color: var(--muted);
+	font-weight: 700;
+}
+
+.score {
+	font-weight: 800;
+	font-variant-numeric: tabular-nums;
+	color: var(--accent);
+}
+
+.heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.note {
+	display: block;
+	font-size: 15px;
+	white-space: pre-line;
+}
+
+h1[tabindex]:focus,
+h2[tabindex]:focus {
+	outline: none;
+}

@@ -8,7 +8,7 @@ import { GET as callback } from '../../src/routes/auth/callback/+server';
 import { GET as login } from '../../src/routes/auth/login/+server';
 import { fakeEvent, outcome } from '../support/event';
 import { CLIENT, startProvider, type Person } from '../support/oidc';
-import { freePort } from '../support/pg-server';
+import { freePort } from '../support/port';
 import { testDb } from '../support/pg';
 
 let database: Awaited<ReturnType<typeof testDb>>;
