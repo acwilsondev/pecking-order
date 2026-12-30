@@ -29,6 +29,8 @@
 	let results = $state<{ opponentId: string; result: Result }[]>([]);
 	let placed = $state<Placed>();
 	let problem = $state('');
+	// Why the last save failed, and whether sending it again could work.
+	let failure = $state({ message: '', retry: true });
 	// Before the script runs, a tap on a choice would do nothing.
 	let ready = $state(false);
 	onMount(() => void (ready = true));
@@ -63,27 +65,50 @@
 		const body = new FormData();
 		body.set('bucket', bucket);
 		body.set('answers', JSON.stringify(results));
+		let response: Response;
+		let text: string;
 		try {
-			const response = await fetch('?/save', {
+			response = await fetch('?/save', {
 				method: 'POST',
 				body,
 				headers: { 'x-sveltekit-action': 'true', accept: 'application/json' }
 			});
-			const result = deserialize(await response.text());
-			if (result.type === 'redirect') return await applyAction(result);
-			if (result.type !== 'success') throw new Error('not saved');
-			if (result.data?.stale) {
-				await refreshAll();
-				problem = 'Your list changed. Start this one again.';
-				results = [];
-				step = 'feeling';
-			} else {
-				placed = result.data!.placed as Placed;
-				step = 'done';
-			}
+			text = await response.text();
 		} catch {
-			step = 'failed';
+			return fail("The server couldn't be reached. Your answers are still here.", true);
 		}
+
+		let result: ReturnType<typeof deserialize>;
+		try {
+			result = deserialize(text);
+		} catch {
+			// Not an answer from the app: a proxy's error page, say.
+			return fail('The server had a problem. Your answers are still here.', true);
+		}
+		if (result.type === 'redirect') return await applyAction(result);
+		if (result.type === 'failure') {
+			return fail(String(result.data?.message ?? "That couldn't be saved."), false);
+		}
+		if (result.type === 'error') {
+			const status = result.status ?? response.status;
+			return status >= 500
+				? fail('The server had a problem. Your answers are still here.', true)
+				: fail(result.error?.message ?? "That couldn't be saved.", false);
+		}
+		if (result.data?.stale) {
+			await refreshAll();
+			problem = 'Your list changed. Start this one again.';
+			results = [];
+			step = 'feeling';
+		} else {
+			placed = result.data!.placed as Placed;
+			step = 'done';
+		}
+	}
+
+	function fail(message: string, retry: boolean) {
+		failure = { message, retry };
+		step = 'failed';
 	}
 </script>
 
@@ -122,10 +147,12 @@
 	<h1 tabindex="-1" {@attach focus}>Saving…</h1>
 {:else if step === 'failed'}
 	<h1 tabindex="-1" {@attach focus}>Not saved</h1>
-	<p class="alert" role="alert">The server couldn't be reached. Your answers are still here.</p>
+	<p class="alert" role="alert">{failure.message}</p>
 	<div class="stack">
-		<button class="primary" onclick={save}>Try again</button>
-		<a class="button" href="/t/{data.topic.slug}">Give up</a>
+		{#if failure.retry}
+			<button class="primary" onclick={save}>Try again</button>
+		{/if}
+		<a class="button" href="/t/{data.topic.slug}">Back to {data.topic.name}</a>
 	</div>
 {:else if step === 'done' && placed}
 	<h1 tabindex="-1" {@attach focus}>{data.item.name}</h1>

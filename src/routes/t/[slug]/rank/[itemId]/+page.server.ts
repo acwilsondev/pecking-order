@@ -1,6 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { BUCKETS, type Bucket } from '#lib/ranking/engine.ts';
 import { subtitle } from '#lib/format.ts';
+import { topicPath } from '#lib/paths.ts';
 import { getDb } from '#lib/server/db/app.ts';
 import type { Item, Topic } from '#lib/server/db/schema.ts';
 import { InputError } from '#lib/server/errors.ts';
@@ -24,7 +25,7 @@ const card = (topic: Topic, item: Item) => ({
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const user = requireUser(locals);
 	const topic = await topicOr404(getDb(), params.slug);
-	if (topic.archived) redirect(303, `/t/${topic.slug}`);
+	if (topic.archived) redirect(303, topicPath(topic.slug));
 	const item = await itemOf(getDb(), topic, params.itemId);
 	const [liked, fine, disliked] = await Promise.all(
 		BUCKETS.map(async (bucket) =>

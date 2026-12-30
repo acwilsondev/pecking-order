@@ -1,3 +1,4 @@
+import { fieldValue } from '#lib/format.ts';
 import type { FieldDef, Item } from '#lib/server/db/schema.ts';
 import { compare } from '#lib/server/compare.ts';
 import { getDb } from '#lib/server/db/app.ts';
@@ -12,7 +13,7 @@ function filters(defs: FieldDef[], items: Item[], query: URLSearchParams) {
 	return defs.flatMap((def) => {
 		const selected = query.get(`f.${def.key}`) ?? '';
 		const values = new Set(
-			items.map((item) => String(item.fields[def.key] ?? '')).filter((value) => value)
+			items.map((item) => String(fieldValue(item.fields, def.key) ?? '')).filter((value) => value)
 		);
 		if (selected) values.add(selected);
 		if (values.size < 2 && !selected) return [];
@@ -28,7 +29,7 @@ function filters(defs: FieldDef[], items: Item[], query: URLSearchParams) {
 }
 
 const matching = (item: Item, active: { key: string; selected: string }[]) =>
-	active.every((f) => !f.selected || String(item.fields[f.key] ?? '') === f.selected);
+	active.every((f) => !f.selected || String(fieldValue(item.fields, f.key) ?? '') === f.selected);
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const user = requireUser(locals);

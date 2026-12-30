@@ -1,4 +1,5 @@
 import { redirect } from '@sveltejs/kit';
+import { topicPath } from '#lib/paths.ts';
 import { getDb } from '#lib/server/db/app.ts';
 import { attempt, requireUser, text } from '#lib/server/http.ts';
 import { deleteItem, updateItem, usedByOthers } from '#lib/server/items.ts';
@@ -90,7 +91,7 @@ export const actions: Actions = {
 		const { user, topic, item } = await context(event);
 		return attempt(async () => {
 			await deleteItem(getDb(), user, item.id);
-			redirect(303, `/t/${topic.slug}`);
+			redirect(303, topicPath(topic.slug));
 		});
 	}
 };

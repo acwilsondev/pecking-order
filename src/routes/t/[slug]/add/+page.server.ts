@@ -1,5 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { subtitle } from '#lib/format.ts';
+import { topicPath } from '#lib/paths.ts';
 import { getDb } from '#lib/server/db/app.ts';
 import type { Topic } from '#lib/server/db/schema.ts';
 import { attempt, requireUser, text } from '#lib/server/http.ts';
@@ -12,18 +13,19 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals, params }) => {
 	requireUser(locals);
 	const topic = await topicOr404(getDb(), params.slug);
-	if (topic.archived) redirect(303, `/t/${topic.slug}`);
+	if (topic.archived) redirect(303, topicPath(topic.slug));
 	return { topic };
 };
 
 /** Where to go once the item is settled: rank it now, or keep it for later. */
 async function proceed(userId: string, topic: Topic, itemId: string, intent: string) {
-	const base = `/t/${topic.slug}`;
-	if (intent !== 'want') redirect(303, `${base}/rank/${itemId}`);
+	if (intent !== 'want') redirect(303, topicPath(topic.slug, 'rank', itemId));
 	const ranked = await rankedList(getDb(), userId, topic.id);
-	if (ranked.some((entry) => entry.item.id === itemId)) redirect(303, `${base}/item/${itemId}`);
+	if (ranked.some((entry) => entry.item.id === itemId)) {
+		redirect(303, topicPath(topic.slug, 'item', itemId));
+	}
 	await addWant(getDb(), userId, itemId);
-	redirect(303, `${base}?tab=want`);
+	redirect(303, `${topicPath(topic.slug)}?tab=want`);
 }
 
 export const actions: Actions = {
@@ -37,6 +39,9 @@ export const actions: Actions = {
 			topic.fields.map((def) => [def.key, text(form, `field.${def.key}`)])
 		);
 		const typed = { name, fields, intent };
+
+		// Back from "Is it this one?": the form again, with what was typed.
+		if (form.has('back')) return { ...typed, matches: null };
 
 		return attempt(async () => {
 			const chosen = text(form, 'itemId');

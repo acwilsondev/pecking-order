@@ -2,7 +2,8 @@ import { eq } from 'drizzle-orm';
 import { createUser } from '#lib/server/auth/users.ts';
 import { items, matchups, rankings, topics, wants } from '#lib/server/db/schema.ts';
 import { createItem } from '#lib/server/items.ts';
-import { expect, expectPhoneFriendly, PASSWORD, shot, signInAs, test } from './support/app';
+import { expect, expectPhoneFriendly, PASSWORD, shot, test } from './support/app';
+import { seedItem, seedRank } from './support/seed';
 import {
 	addItem,
 	answerAll,
@@ -145,23 +146,16 @@ test('leaving mid-matchup saves nothing', async ({ page, app, user }) => {
 	expect(await app.db.select().from(matchups)).toHaveLength(1);
 });
 
-test('a list changed on another device has to be started again', async ({
-	page,
-	browser,
-	app,
-	user
-}) => {
-	const names = ['Top', 'A', 'B', 'C'];
-	await rankItem(page, 'A', names);
-	await rankItem(page, 'B', names);
+test('a list changed on another device has to be started again', async ({ page, app, user }) => {
+	const first = await seedItem(app.db, user, 'A');
+	await seedRank(app.db, user, first);
+	await seedRank(app.db, user, await seedItem(app.db, user, 'B'));
 	await addItem(page, 'C');
 	await feel(page, 'Liked it');
 	await expect(matchup(page)).toBeVisible();
 
-	const elsewhere = await browser.newContext({ baseURL: app.url });
-	await signInAs(elsewhere, app, user);
-	await rankItem(await elsewhere.newPage(), 'Top', names);
-	await elsewhere.close();
+	// Elsewhere, A drops below B. The list is as long as before, so only the opponent is wrong.
+	await seedRank(app.db, user, first);
 
 	const result = page.getByTestId('placed');
 	const stale = page.getByRole('alert');
@@ -171,12 +165,12 @@ test('a list changed on another device has to be started again', async ({
 	await expect(result).toHaveCount(0);
 	await expect(question(page, 'How was it?')).toBeVisible();
 	await shot(page, '09-list-changed');
-	expect(await app.db.select().from(rankings)).toHaveLength(3);
+	expect(await app.db.select().from(rankings)).toHaveLength(2);
 
 	// Starting again works against the new list.
 	await feel(page, 'Liked it');
-	await answerAll(page, 'C', names);
-	await expect(result).toContainText('#4 of 4');
+	await answerAll(page, 'C', ['B', 'A', 'C']);
+	await expect(result).toContainText('#3 of 3');
 });
 
 test('the whole flow works by keyboard', async ({ page, user }) => {

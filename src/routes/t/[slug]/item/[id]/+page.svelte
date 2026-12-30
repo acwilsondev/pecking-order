@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import DetailsFields from '#lib/components/DetailsFields.svelte';
 	import Message from '#lib/components/Message.svelte';
-	import { formatScore, subtitle } from '#lib/format.ts';
+	import { fieldValue, formatScore, subtitle } from '#lib/format.ts';
 
 	let { data, form } = $props();
 
@@ -97,7 +97,7 @@
 							name="field.{field.key}"
 							autocomplete="off"
 							inputmode={field.type === 'number' ? 'decimal' : 'text'}
-							value={data.item.fields[field.key] ?? ''}
+							value={fieldValue(data.item.fields, field.key) ?? ''}
 						/>
 					</label>
 				{/each}
