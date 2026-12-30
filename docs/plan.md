@@ -65,11 +65,11 @@
 - `testDb(): Promise<{ db: Db; url: string; close(): Promise<void> }>` in `tests/support/pg.ts`: a fresh, migrated database per test file on one server started by Vitest's global setup on a free port.
 - Scripts: `dev`, `build`, `check`, `lint`, `test:unit`, `test:db`, `test:e2e`, `db:dev`. The three test scripts must be safe to run at the same time.
 
-- [ ] Scaffold SvelteKit with strict TypeScript, ESLint and Prettier. Commit.
-- [ ] Write failing tests: migrations run twice without error; the starter topics `restaurants` (fields city, cuisine; labels "Been", "Want to try") and `movies` (field year; labels "Watched", "Want to watch") exist once after two runs; an archived starter topic stays archived after another run.
-- [ ] Implement the schema and generated migrations. Insert starter topics in a migration, so they are never re-added. `runMigrations` takes a Postgres advisory lock.
-- [ ] Add `GET /healthz`: 200 `ok` when `select 1` succeeds, otherwise 503. Test both.
-- [ ] Run `npm run check`, `lint`, `test:db`, `build`; all pass. Commit.
+- [x] Scaffold SvelteKit with strict TypeScript, ESLint and Prettier. Commit.
+- [x] Write failing tests: migrations run twice without error; the starter topics `restaurants` (fields city, cuisine; labels "Been", "Want to try") and `movies` (field year; labels "Watched", "Want to watch") exist once after two runs; an archived starter topic stays archived after another run.
+- [x] Implement the schema and generated migrations. Insert starter topics in a migration, so they are never re-added. `runMigrations` takes a Postgres advisory lock.
+- [x] Add `GET /healthz`: 200 `ok` when `select 1` succeeds, otherwise 503. Test both.
+- [x] Run `npm run check`, `lint`, `test:db`, `build`; all pass. Commit.
 
 ### Task 2: Matchup engine and scores
 
