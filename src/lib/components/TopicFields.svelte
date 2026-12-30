@@ -1,0 +1,61 @@
+<script lang="ts">
+	import type { Topic } from '#lib/server/db/schema.ts';
+
+	let { topic }: { topic?: Topic } = $props();
+
+	// The existing fields and a few empty rows; saving again offers more, up to eight.
+	const rows = $derived(Math.min(8, (topic?.fields.length ?? 0) + (topic ? 2 : 3)));
+</script>
+
+<label>
+	Name
+	<input name="name" autocomplete="off" required value={topic?.name ?? ''} />
+</label>
+<label>
+	Icon <span class="muted">(an emoji)</span>
+	<input name="icon" autocomplete="off" required value={topic?.icon ?? ''} />
+</label>
+<label>
+	Ranked list is called
+	<input
+		name="doneLabel"
+		autocomplete="off"
+		placeholder="Watched"
+		required
+		value={topic?.doneLabel ?? ''}
+	/>
+</label>
+<label>
+	Want list is called
+	<input
+		name="wantLabel"
+		autocomplete="off"
+		placeholder="Want to watch"
+		required
+		value={topic?.wantLabel ?? ''}
+	/>
+</label>
+<p class="muted">Extra fields, such as city or year. Clear a name to remove the field.</p>
+{#each { length: rows }, i (i)}
+	{const field = $derived(topic?.fields[i])}
+	<div class="row">
+		<input type="hidden" name="field.{i}.key" value={field?.key ?? ''} />
+		<label class="wide">
+			Field {i + 1} name
+			<input name="field.{i}.label" autocomplete="off" value={field?.label ?? ''} />
+		</label>
+		<label>
+			Field {i + 1} type
+			<select name="field.{i}.type">
+				<option value="text" selected={field?.type !== 'number'}>Text</option>
+				<option value="number" selected={field?.type === 'number'}>Number</option>
+			</select>
+		</label>
+	</div>
+{/each}
+
+<style>
+	.wide {
+		flex: 2;
+	}
+</style>

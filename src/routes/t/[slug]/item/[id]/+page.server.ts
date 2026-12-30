@@ -1,0 +1,96 @@
+import { redirect } from '@sveltejs/kit';
+import { getDb } from '#lib/server/db/app.ts';
+import { attempt, requireUser, text } from '#lib/server/http.ts';
+import { deleteItem, updateItem, usedByOthers } from '#lib/server/items.ts';
+import { itemOf, topicOr404 } from '#lib/server/pages.ts';
+import {
+	otherRankers,
+	rankedList,
+	removeRanking,
+	updateRankingDetails
+} from '#lib/server/rankings.ts';
+import { addWant, removeWant, wantList } from '#lib/server/wants.ts';
+import type { Actions, PageServerLoad, RequestEvent } from './$types';
+
+export const load: PageServerLoad = async ({ locals, params }) => {
+	const user = requireUser(locals);
+	const db = getDb();
+	const topic = await topicOr404(db, params.slug);
+	const item = await itemOf(db, topic, params.id);
+	const entryOf = async (userId: string) => {
+		const list = await rankedList(db, userId, topic.id);
+		const entry = list.find((e) => e.item.id === item.id);
+		return entry && { ...entry, total: list.length };
+	};
+	const others = await otherRankers(db, user.id, { itemId: item.id });
+	const canDelete =
+		user.isAdmin || (item.createdBy === user.id && !(await usedByOthers(db, item.id, user.id)));
+
+	return {
+		topic,
+		item,
+		mine: await entryOf(user.id),
+		wanted: (await wantList(db, user.id, topic.id)).some((w) => w.id === item.id),
+		others: await Promise.all(
+			others.map(async (person) => ({ person, entry: (await entryOf(person.id))! }))
+		),
+		canDelete
+	};
+};
+
+/** The signed-in user, the form and the item an action is about. */
+async function context({ locals, params, request }: RequestEvent) {
+	const user = requireUser(locals);
+	const topic = await topicOr404(getDb(), params.slug);
+	const item = await itemOf(getDb(), topic, params.id);
+	return { user, topic, item, form: await request.formData() };
+}
+
+export const actions: Actions = {
+	note: async (event) => {
+		const { user, item, form } = await context(event);
+		return attempt(async () => {
+			await updateRankingDetails(getDb(), user.id, item.id, {
+				note: text(form, 'note'),
+				doneOn: text(form, 'doneOn') || null
+			});
+			return { done: 'Saved.' };
+		});
+	},
+	remove: async (event) => {
+		const { user, item } = await context(event);
+		return attempt(async () => {
+			await removeRanking(getDb(), user.id, item.id);
+			return { done: 'Removed from your list.' };
+		});
+	},
+	want: async (event) => {
+		const { user, item } = await context(event);
+		return attempt(() => addWant(getDb(), user.id, item.id));
+	},
+	unwant: async (event) => {
+		const { user, item } = await context(event);
+		return attempt(() => removeWant(getDb(), user.id, item.id));
+	},
+	edit: async (event) => {
+		const { topic, item, form } = await context(event);
+		return attempt(async () => {
+			await updateItem(getDb(), item.id, {
+				name: text(form, 'name'),
+				fields: Object.fromEntries(
+					topic.fields
+						.filter((def) => form.has(`field.${def.key}`))
+						.map((def) => [def.key, text(form, `field.${def.key}`)])
+				)
+			});
+			return { done: 'Saved.' };
+		});
+	},
+	delete: async (event) => {
+		const { user, topic, item } = await context(event);
+		return attempt(async () => {
+			await deleteItem(getDb(), user, item.id);
+			redirect(303, `/t/${topic.slug}`);
+		});
+	}
+};

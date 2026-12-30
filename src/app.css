@@ -316,3 +316,37 @@ h1[tabindex]:focus,
 h2[tabindex]:focus {
 	outline: none;
 }
+
+/* Flex hides the browser's marker, so a chevron says that these open. */
+summary {
+	gap: 8px;
+	cursor: pointer;
+	font-weight: 600;
+	color: var(--accent);
+	list-style: none;
+}
+
+summary::-webkit-details-marker {
+	display: none;
+}
+
+summary::after {
+	content: '';
+	width: 7px;
+	height: 7px;
+	border: solid currentColor;
+	border-width: 0 2px 2px 0;
+	transform: translateY(-2px) rotate(45deg);
+}
+
+details[open] > summary::after {
+	transform: translateY(2px) rotate(-135deg);
+}
+
+summary.danger {
+	color: var(--danger);
+}
+
+ul.plain > li > .button {
+	width: 100%;
+}

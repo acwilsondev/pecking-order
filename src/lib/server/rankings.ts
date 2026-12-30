@@ -9,7 +9,7 @@ import {
 } from '../ranking/engine.ts';
 import { score, SCORES_VISIBLE_FROM } from '../ranking/score.ts';
 import type { Db } from './db/index.ts';
-import { items, matchups, rankings, wants, type Item } from './db/schema.ts';
+import { items, matchups, rankings, users, wants, type Item } from './db/schema.ts';
 import { InputError, NotFound } from './errors.ts';
 import { cleanText } from './input.ts';
 import { getItem } from './items.ts';
@@ -202,4 +202,23 @@ export async function rankedList(db: Db, userId: string, topicId: string): Promi
 		note: ranking.note,
 		doneOn: ranking.doneOn
 	}));
+}
+
+/** The people who have ranked something in a topic, or one item, apart from `userId`. */
+export function otherRankers(
+	db: Db,
+	userId: string,
+	where: { topicId: string } | { itemId: string }
+): Promise<{ id: string; displayName: string }[]> {
+	return db
+		.selectDistinct({ id: users.id, displayName: users.displayName })
+		.from(rankings)
+		.innerJoin(users, eq(users.id, rankings.userId))
+		.where(
+			and(
+				ne(users.id, userId),
+				'topicId' in where ? eq(rankings.topicId, where.topicId) : eq(rankings.itemId, where.itemId)
+			)
+		)
+		.orderBy(asc(users.displayName));
 }
