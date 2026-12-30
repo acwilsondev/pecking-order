@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Self-hosted ranking app: design</title><style>
+/* Light colors, then dark ones. The page follows the light or dark theme of the Pane it opens in. */
+:root{color-scheme:light dark;--bg:#f5f5f7;--box:#fff;--text:#1d1d1f;--soft:#3a3a3c;--muted:#6e6e73;--line:#e5e5ea;--quiet:#f2f2f7;--shot:#fafafa;--green:#2e8b57;--green-text:#1f6b40;--green-bg:#eaf6ee}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--box:#1c1c1e;--text:#f5f5f7;--soft:#c7c7cc;--muted:#98989d;--line:#38383a;--quiet:#2c2c2e;--shot:#2c2c2e;--green:#3fb950;--green-text:#56d364;--green-bg:#12261e}}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.45 -apple-system,system-ui,sans-serif;color:var(--text);background:var(--bg)}
+main{max-width:560px;overflow-wrap:anywhere;margin:0 auto;padding:16px 14px 48px}
+h1{font-size:23px;line-height:1.25;margin:4px 0 8px}
+.lede{margin:0 0 14px;color:var(--soft)}
+.lede b,.how b,.pick b{color:var(--green-text)}
+.how{background:var(--box);border-radius:14px;padding:12px 14px;margin-bottom:18px;border:2px solid var(--green)}
+.group{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:26px 4px 8px}
+.d{background:var(--box);border-radius:16px;padding:14px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.q{font-size:19px;font-weight:700;line-height:1.3;margin:0 0 10px;display:flex;align-items:flex-start}
+.q>span:last-child{flex:1;min-width:0}
+.n{flex:none;background:var(--text);color:var(--box);font-weight:700;border-radius:999px;min-width:30px;height:30px;line-height:30px;text-align:center;margin-right:8px;font-size:16px}
+figure{margin:0 0 10px}
+figure img,figure svg{width:100%;height:auto;border-radius:10px;border:1px solid var(--line);display:block;background:var(--shot)}
+figcaption{font-size:14px;color:var(--muted);margin-top:4px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pick{background:var(--green-bg);border-left:5px solid var(--green);border-radius:10px;padding:10px 12px;margin-top:4px}
+.why{font-size:15px;color:var(--soft);margin-top:4px}
+.d>.why{margin:0 0 10px}
+.alt{font-size:15px;color:var(--muted);margin:8px 0 0;padding-left:18px}
+.alt li{margin:2px 0}
+.noshot{font-size:14px;color:var(--muted);background:var(--quiet);border-radius:10px;padding:8px 10px;margin-bottom:10px}
+.end{background:var(--box);border-radius:14px;padding:14px;margin-top:22px}
+</style><style>
+h2{font-size:19px;margin:0 0 8px}.d ul{margin:6px 0;padding-left:20px}.d li{margin:5px 0}.d p{margin:6px 0}
+.ph{border:1px solid var(--line);border-radius:14px;background:var(--quiet);padding:12px;margin:10px 0;font-size:15px}
+.ph .t{font-weight:700;font-size:17px;margin-bottom:8px}.row{display:flex;gap:8px;align-items:center;background:var(--box);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0}
+.row span:nth-child(2){flex:1;min-width:0}.row small{display:block;color:var(--muted)}.s{font-weight:700;color:var(--green-text)}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}.vs .row{display:block;padding:18px 8px;font-weight:700}.c{text-align:center;color:var(--muted);font-size:14px}
+</style></head><body><main><h1>Pecking Order: design</h1>
+<p class="lede">A Beli-style ranking app for any topic, on your own server. </p>
+<div class="group">What it is</div>
+<section class="d"><h2>Why, and for whom</h2><p>A general way to rank things, for one person or a small household or group of friends. It succeeds if adding and placing something takes well under a minute on a phone, and the list it produces feels right.</p><p><b>It fails if</b> it feels like filling in a database, or needs a crowd to be useful.</p></section>
+<section class="d"><h2>How it works</h2><p>Pick a topic, add something, say how you felt about it, then choose between it and things you've already ranked.</p>
+<div class="ph"><div class="t">Which did you prefer?</div><div class="vs"><div class="row">Joe's Pizza</div><div class="row">Thai Garden</div></div><div class="c">Too close to call &nbsp;·&nbsp; Undo</div></div>
+<div class="ph"><div class="t">Restaurants</div><div class="c" style="text-align:left">Been &nbsp;·&nbsp; Want to try &nbsp;·&nbsp; Compare</div>
+<div class="row"><span>1</span><span>Thai Garden<small>Thai</small></span><span class="s">10.0</span></div>
+<div class="row"><span>2</span><span>Joe's Pizza<small>Pizza</small></span><span class="s">9.2</span></div>
+<div class="row"><span>3</span><span>Corner Diner<small>American</small></span><span class="s">8.4</span></div></div></section>
+<section class="d"><h2>In the first version</h2><ul><li><b>Topics</b>, set up by an admin: name, icon, the wording for its two lists (such as "Watched" and "Want to watch"), and a few extra fields such as city or year.</li><li><b>Items</b>, typed in by users and shared by everyone in that topic. A name that already exists prompts "is it this one?", and you can say no.</li><li><b>Ranking</b>: liked it, it was fine, or didn't like it, then matchups within that group only. 100 items in a group means 7 matchups at most.</li><li><b>Lists</b>: ranked and want to try, with filters on the topic's extra fields. Ranking something takes it off "want to try".</li><li><b>Notes</b> and an optional date on each ranked item.</li><li><b>Re-rank or remove</b> an item at any time.</li><li><b>Compare</b>: see another person's list, and the items you both ranked side by side.</li><li><b>Installable on a phone</b> from the browser. It needs a connection.</li></ul></section>
+<section class="d"><h2>Not in the first version</h2><p>Feed, followers, leaderboards, streaks, taste matching, recommendations, photos, maps, imports from outside catalogs, native phone apps, and rankings across topics.</p></section>
+<section class="d"><h2>Later phases</h2><ul><li><b>Phase 2: suggestions as you type</b>, using loose matching on names already in the topic, so "joes piza" finds "Joe's Pizza".</li><li><b>Phase 3: merging duplicates.</b> The app suggests likely pairs, and an admin confirms. Everyone's rankings move to the item that stays. If someone ranked both, the higher position wins. A merge can be undone.</li></ul><p>The first version stores data so that both fit without a rebuild.</p></section>
+<div class="group">How it's built</div>
+<section class="d"><h2>Approaches considered</h2><ul><li><b>Picked: one full-stack app</b> (SvelteKit and TypeScript) in one container, with Postgres. The ranking logic stays in simple code you control. We write sign-in and admin screens ourselves.</li><li><b>PocketBase with a custom front end.</b> Accounts come ready-made, but ranking and merging would have to fit its extension system.</li><li><b>Separate API and front end.</b> Better for native apps or many users, with more to run.</li></ul></section>
+<section class="d"><h2>Why Postgres</h2><p>Its built-in <code>pg_trgm</code> extension scores how similar two names are, which is what phases 2 and 3 need. The cost is a second container.</p></section>
+
+<section class="d"><h2>Hosting it</h2><p>A Docker Compose file starts the app and Postgres, on ARM (such as a Raspberry Pi) or x86, aiming for under 250 MB of memory when idle. Sign-in works with any OpenID Connect provider, such as Authelia; members of a chosen group become app admins. Without one, it uses passwords: the first person to set it up becomes admin and creates the other accounts. There is no open sign-up.</p></section>
+<div class="group">Details</div>
+<section class="d"><h2>Rules</h2><ul><li><b>Scores</b> come from position. Liked spans 10 to 6.7, fine 6.6 to 3.4, and disliked 3.3 to 0, spaced evenly. They stay hidden until you have 5 ranked items in a topic, because early scores swing a lot.</li><li><b>"Too close to call"</b> places the new item just below the one it was compared with.</li><li><b>Leaving mid-matchup</b> saves nothing, so your list is never half-changed.</li><li><b>Every matchup answer is kept</b>, so later features such as recommendations can use them.</li><li><b>Everyone sees everyone's</b> lists and notes. There are no private items.</li><li><b>Anyone can edit</b> an item's details. Only an admin can delete one that somebody else has ranked or saved.</li><li><b>Topics are archived</b>, not deleted, so rankings aren't lost.</li><li><b>Restaurants and Movies</b> are there as starter topics. You can change or archive them.</li></ul></section>
+<section class="d"><h2>Left to the builder</h2><p>Visual style, database library, exact table layout, and test tools. The placement, scoring and sign-in rules must have automated tests, and the add-and-rank flow must be tested in a real browser at phone size.</p></section>
+</main></body></html>
