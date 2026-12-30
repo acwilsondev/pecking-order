@@ -40,3 +40,7 @@
 		</form>
 	{/if}
 </div>
+
+{#if data.needsSetup}
+	<p class="muted"><a class="link" href="/setup">Create a local admin account</a></p>
+{/if}

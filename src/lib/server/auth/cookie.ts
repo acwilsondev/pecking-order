@@ -18,3 +18,8 @@ export function setSessionCookie(cookies: Cookies, token: string): void {
 export function clearSessionCookie(cookies: Cookies): void {
 	cookies.delete(SESSION_COOKIE, options());
 }
+
+export const FLOW_COOKIE = 'oidc';
+
+// Only the sign-in routes need it. Lax, so it survives the redirect back from the provider.
+export const flowCookie = () => ({ ...options(), path: '/auth' });

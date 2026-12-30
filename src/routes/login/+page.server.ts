@@ -10,10 +10,13 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals, url }) => {
 	if (locals.user) redirect(303, '/');
 	const { passwordLogin, oidc } = readConfig();
-	if (passwordLogin && !(await hasUsers(getDb()))) redirect(303, '/setup');
+	const needsSetup = passwordLogin && !(await hasUsers(getDb()));
+	// With a provider, the first person can sign in through it instead.
+	if (needsSetup && !oidc) redirect(303, '/setup');
 	return {
 		passwordLogin,
 		provider: oidc?.name ?? null,
+		needsSetup,
 		failed: url.searchParams.has('failed')
 	};
 };
