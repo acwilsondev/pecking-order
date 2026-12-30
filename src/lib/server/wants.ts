@@ -3,7 +3,7 @@ import type { Db } from './db/index.ts';
 import { items, rankings, wants, type Item } from './db/schema.ts';
 import { getItem } from './items.ts';
 import { lockList } from './lists.ts';
-import { assertOpen, getTopic } from './topics.ts';
+import { assertOpen, assertStillOpen, getTopic } from './topics.ts';
 
 /** Saves an item for later. Something already ranked is not wanted any more, so it's left alone. */
 export async function addWant(db: Db, userId: string, itemId: string): Promise<void> {
@@ -11,6 +11,7 @@ export async function addWant(db: Db, userId: string, itemId: string): Promise<v
 	assertOpen(await getTopic(db, item.topicId));
 	await db.transaction(async (tx) => {
 		await lockList(tx, item.topicId, userId);
+		await assertStillOpen(tx, item.topicId);
 		const [ranked] = await tx
 			.select({ id: rankings.id })
 			.from(rankings)
@@ -24,7 +25,10 @@ export async function addWant(db: Db, userId: string, itemId: string): Promise<v
 export async function removeWant(db: Db, userId: string, itemId: string): Promise<void> {
 	const item = await getItem(db, itemId);
 	assertOpen(await getTopic(db, item.topicId));
-	await db.delete(wants).where(and(eq(wants.userId, userId), eq(wants.itemId, item.id)));
+	await db.transaction(async (tx) => {
+		await assertStillOpen(tx, item.topicId);
+		await tx.delete(wants).where(and(eq(wants.userId, userId), eq(wants.itemId, item.id)));
+	});
 }
 
 /** Newest first. */

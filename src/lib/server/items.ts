@@ -9,10 +9,11 @@ import {
 	type Item,
 	type User
 } from './db/schema.ts';
+import { fieldValue as storedValue } from '../format.ts';
 import { Forbidden, InputError, NotFound } from './errors.ts';
 import { cleanText, isId } from './input.ts';
 import { lockTopic, renumber } from './lists.ts';
-import { assertOpen, getTopic } from './topics.ts';
+import { assertOpen, assertStillOpen, getTopic } from './topics.ts';
 
 export type RawFields = Record<string, string | number | undefined>;
 
@@ -44,11 +45,12 @@ function fieldValue(def: FieldDef, text: string): string | number {
 function mergeFields(defs: FieldDef[], input: RawFields, stored: FieldValues = {}): FieldValues {
 	const merged: FieldValues = { ...stored };
 	for (const def of defs) {
-		const raw = input[def.key];
+		// Own properties only: a field may be called "constructor".
+		const raw = Object.hasOwn(input, def.key) ? input[def.key] : undefined;
 		if (raw === undefined) continue;
 		const text = String(raw).trim();
 		if (!text) delete merged[def.key];
-		else if (String(stored[def.key]) !== text) merged[def.key] = fieldValue(def, text);
+		else if (String(storedValue(stored, def.key)) !== text) merged[def.key] = fieldValue(def, text);
 	}
 	return merged;
 }
@@ -81,6 +83,7 @@ export async function createItem(
 	return db.transaction(async (tx) => {
 		// Two adds of one name at once (a double tap) must not both see it as new.
 		await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`item:${topic.id}:${key}`}))`);
+		await assertStillOpen(tx, topic.id);
 		if (!input.confirmedNew) {
 			const matches = await findExact(tx, topic.id, name);
 			if (matches.length) return { kind: 'exists' as const, matches };
@@ -102,15 +105,15 @@ export async function updateItem(
 	const topic = await getTopic(db, item.topicId);
 	assertOpen(topic);
 	const name = cleanText(input.name, 'The name', 200);
-	const [updated] = await db
-		.update(items)
-		.set({
-			name,
-			nameKey: nameKey(name),
-			fields: mergeFields(topic.fields, input.fields, item.fields)
-		})
-		.where(eq(items.id, item.id))
-		.returning();
+	const fields = mergeFields(topic.fields, input.fields, item.fields);
+	const [updated] = await db.transaction(async (tx) => {
+		await assertStillOpen(tx, topic.id);
+		return tx
+			.update(items)
+			.set({ name, nameKey: nameKey(name), fields })
+			.where(eq(items.id, item.id))
+			.returning();
+	});
 	if (!updated) throw new NotFound('No such item.');
 	return updated;
 }
@@ -136,6 +139,7 @@ export async function deleteItem(db: Db, actor: User, id: string): Promise<void>
 	await db.transaction(async (tx) => {
 		// Nobody's list in this topic moves while this item leaves all of them.
 		await lockTopic(tx, item.topicId);
+		await assertStillOpen(tx, item.topicId);
 		// Holds off rankings of this item until the check and the delete are both done.
 		await tx.select().from(items).where(eq(items.id, item.id)).for('update');
 		if (!actor.isAdmin) {

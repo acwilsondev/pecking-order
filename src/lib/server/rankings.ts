@@ -14,7 +14,7 @@ import { InputError, NotFound } from './errors.ts';
 import { cleanText } from './input.ts';
 import { getItem } from './items.ts';
 import { lockList, renumber } from './lists.ts';
-import { assertOpen, getTopic } from './topics.ts';
+import { assertOpen, assertStillOpen, getTopic } from './topics.ts';
 
 export type Answer = { opponentId: string; result: Result };
 
@@ -41,6 +41,7 @@ function cleanDate(date: string | null): string | null {
 	// The round trip rejects dates such as 30 February, which Date would roll over.
 	if (
 		!/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+		date < '0001' ||
 		Number.isNaN(parsed.getTime()) ||
 		parsed.toISOString().slice(0, 10) !== date
 	) {
@@ -110,7 +111,8 @@ export async function saveRanking(
 
 	return db.transaction(async (tx) => {
 		await lockList(tx, topicId, userId);
-		// It may have been deleted while we waited for the lock.
+		// It may have been archived or deleted while we waited for the lock.
+		await assertStillOpen(tx, topicId);
 		await getItem(tx, itemId);
 
 		const order = await bucketOrder(tx, userId, topicId, bucket, itemId);
@@ -147,7 +149,10 @@ export async function saveRanking(
 			createdAt: old?.createdAt
 		});
 		if (answers.length) {
-			await tx.insert(matchups).values(answers.map((a) => ({ userId, itemId, ...a })));
+			await tx.insert(matchups).values(
+				// Named one by one: the answers come from the browser.
+				answers.map(({ opponentId, result }) => ({ userId, itemId, opponentId, result }))
+			);
 		}
 		await tx.delete(wants).where(and(eq(wants.userId, userId), eq(wants.itemId, itemId)));
 		return { kind: 'saved' as const };
@@ -162,12 +167,15 @@ export async function updateRankingDetails(
 ): Promise<void> {
 	const note = cleanNote(details.note);
 	const doneOn = cleanDate(details.doneOn);
-	await openItem(db, itemId);
-	const updated = await db
-		.update(rankings)
-		.set({ note, doneOn, updatedAt: new Date() })
-		.where(mine(userId, itemId))
-		.returning({ id: rankings.id });
+	const { topicId } = await openItem(db, itemId);
+	const updated = await db.transaction(async (tx) => {
+		await assertStillOpen(tx, topicId);
+		return tx
+			.update(rankings)
+			.set({ note, doneOn, updatedAt: new Date() })
+			.where(mine(userId, itemId))
+			.returning({ id: rankings.id });
+	});
 	if (!updated.length) throw new NotFound("You haven't ranked this.");
 }
 
@@ -175,6 +183,7 @@ export async function removeRanking(db: Db, userId: string, itemId: string): Pro
 	const { topicId } = await openItem(db, itemId);
 	await db.transaction(async (tx) => {
 		await lockList(tx, topicId, userId);
+		await assertStillOpen(tx, topicId);
 		const [old] = await tx.delete(rankings).where(mine(userId, itemId)).returning();
 		if (old) await renumber(tx, userId, topicId, old.bucket);
 	});

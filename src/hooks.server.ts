@@ -1,15 +1,22 @@
 import { error, redirect } from '@sveltejs/kit';
-import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
+import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import { clearSessionCookie, SESSION_COOKIE, setSessionCookie } from '#lib/server/auth/cookie.ts';
 import { validateSession } from '#lib/server/auth/session.ts';
 import { readConfig } from '#lib/server/config.ts';
 import { closeDb, getDb } from '#lib/server/db/app.ts';
 import { runMigrations } from '#lib/server/db/migrate.ts';
+import { describeError } from '#lib/server/log.ts';
 
 export const init: ServerInit = async () => {
 	await runMigrations(readConfig().databaseUrl);
 	// The server has stopped listening; open connections would keep the process alive.
 	process.once('sveltekit:shutdown', () => void closeDb());
+};
+
+// SvelteKit would print the error whole, parameters and all.
+export const handleError: HandleServerError = ({ kind, error: thrown, event }) => {
+	if (kind !== 'unknown') return;
+	console.error(`${event.request.method} ${event.url.pathname}: ${describeError(thrown)}`);
 };
 
 const PUBLIC = /^\/(login|setup|healthz|auth\/.*)\/?$/;

@@ -44,6 +44,8 @@ export async function getTopic(db: Db, id: string): Promise<Topic> {
 }
 
 export async function findTopicBySlug(db: Db, slug: string): Promise<Topic | undefined> {
+	// Postgres refuses a NUL, and no slug has one.
+	if (slug.includes('\u0000')) return undefined;
 	const [topic] = await db.select().from(topics).where(eq(topics.slug, slug));
 	return topic;
 }
@@ -103,6 +105,19 @@ export async function saveTopic(db: Db, input: TopicInput, id?: string): Promise
 export async function setTopicArchived(db: Db, id: string, archived: boolean): Promise<void> {
 	await getTopic(db, id);
 	await db.update(topics).set({ archived }).where(eq(topics.id, id));
+}
+
+/**
+ * The same check again, inside the transaction that writes. The row is locked against an
+ * archive until that transaction ends; an archive already under way is waited for.
+ */
+export async function assertStillOpen(tx: Db, topicId: string): Promise<void> {
+	const [topic] = await tx
+		.select({ archived: topics.archived })
+		.from(topics)
+		.where(eq(topics.id, topicId))
+		.for('share');
+	assertOpen(topic ?? { archived: false });
 }
 
 /** Archived topics are read-only. */

@@ -181,7 +181,7 @@ describe('saving a ranking', () => {
 	it.each([
 		[
 			'an opponent that has moved',
-			(a: Answer[], other: string) => [{ ...a[0]!, opponentId: other }]
+			(a: Answer[], other: string) => [{ ...a[0]!, opponentId: other }, ...a.slice(1)]
 		],
 		['too few answers', (a: Answer[]) => a.slice(0, -1)],
 		['too many answers', (a: Answer[]) => [...a, a[0]!]]
@@ -201,6 +201,28 @@ describe('saving a ranking', () => {
 
 		expect(result).toEqual({ kind: 'stale' });
 		expect(await snapshot(user)).toEqual(before);
+	});
+
+	it('takes nothing but the opponent and the result from an answer', async () => {
+		const { user, items } = await setup('A', 'B');
+		const other = await makeUser(db);
+		await rank(user, items[0]!);
+		const forged = {
+			opponentId: items[0]!.id,
+			result: 'new' as const,
+			userId: other.id,
+			itemId: items[0]!.id,
+			id: '00000000-0000-4000-8000-000000000000',
+			createdAt: new Date('2000-01-01')
+		};
+
+		await saveRanking(db, user.id, { itemId: items[1]!.id, bucket: 'liked', answers: [forged] });
+
+		expect((await snapshot(other)).matchups).toEqual([]);
+		const [stored] = (await snapshot(user)).matchups;
+		expect(stored).toMatchObject({ userId: user.id, itemId: items[1]!.id });
+		expect(stored!.id).not.toBe(forged.id);
+		expect(stored!.createdAt.getFullYear()).not.toBe(2000);
 	});
 
 	it('refuses a bucket or result it does not know', async () => {
@@ -358,7 +380,7 @@ describe('notes and archived topics', () => {
 	it('refuse a bad date and a note on an unranked item', async () => {
 		const { user, items } = await setup('A', 'B');
 		await rank(user, items[0]!);
-		for (const doneOn of ['2026-02-30', 'yesterday']) {
+		for (const doneOn of ['2026-02-30', 'yesterday', '0000-01-01']) {
 			await expect(
 				updateRankingDetails(db, user.id, items[0]!.id, { note: '', doneOn })
 			).rejects.toThrow(InputError);
