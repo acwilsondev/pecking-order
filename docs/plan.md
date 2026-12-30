@@ -138,11 +138,11 @@ compare(db, userA, userB, topicId): Promise<{ item; a: RankedEntry; b: RankedEnt
 
 `saveRanking` runs in one transaction: take an advisory lock for the user and topic, load the bucket's order without the item, and replay the answers through the engine. Each `opponentId` must equal the item at `opponentIndex`, and the replay must finish exactly when the answers do; otherwise return `stale` and write nothing. Then remove any old ranking, insert the new one, renumber both affected buckets 0..n-1, append the matchups and remove the want.
 
-- [ ] Write failing tests: first item needs no answers; items land in the expected order; a tie lands just below its opponent; re-ranking moves an item between buckets with both renumbered; removing closes the gap; ranking removes the want; matchup answers are stored.
-- [ ] Write failing tests: an opponent that has moved, too few answers, and too many answers each return `stale` and leave rankings, wants and matchups unchanged.
-- [ ] Write failing concurrency tests on separate connections: 10 simultaneous saves of different first items leave positions 0..n-1; the same save sent twice at once leaves one ranking.
-- [ ] Write failing tests: scores are null with 4 ranked items and set with 5 across all buckets; `rank` runs liked, then fine, then disliked; `compare` returns only shared items, in A's order.
-- [ ] Implement. Tests pass. Commit.
+- [x] Write failing tests: first item needs no answers; items land in the expected order; a tie lands just below its opponent; re-ranking moves an item between buckets with both renumbered; removing closes the gap; ranking removes the want; matchup answers are stored.
+- [x] Write failing tests: an opponent that has moved, too few answers, and too many answers each return `stale` and leave rankings, wants and matchups unchanged.
+- [x] Write failing concurrency tests on separate connections: 10 simultaneous saves of different first items leave positions 0..n-1; the same save sent twice at once leaves one ranking.
+- [x] Write failing tests: scores are null with 4 ranked items and set with 5 across all buckets; `rank` runs liked, then fine, then disliked; `compare` returns only shared items, in A's order.
+- [x] Implement. Tests pass. Commit.
 
 ### Task 5: Password sign-in and accounts
 
