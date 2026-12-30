@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createSession, endSession, validateSession } from '#lib/server/auth/session.ts';
 import { verifyPassword } from '#lib/server/auth/password.ts';
@@ -12,6 +12,7 @@ import {
 	signIn
 } from '#lib/server/auth/users.ts';
 import { closeDb, getDb } from '#lib/server/db/app.ts';
+import { createDb, type Db } from '#lib/server/db/index.ts';
 import { sessions, users } from '#lib/server/db/schema.ts';
 import { InputError } from '#lib/server/errors.ts';
 import { actions as loginActions } from '../../src/routes/login/+page.server';
@@ -40,6 +41,17 @@ beforeEach(async () => {
 // The route functions only touch what fakeEvent provides.
 const call = (fn: unknown, event: unknown) => outcome(() => (fn as (e: unknown) => unknown)(event));
 
+/** Runs each job on a connection of its own, opened beforehand, so they truly overlap. */
+async function atOnce(jobs: ((db: Db) => Promise<unknown>)[]) {
+	const connections = jobs.map(() => createDb(database.url));
+	try {
+		await Promise.all(connections.map((c) => c.db.execute(sql`select 1`)));
+		return await Promise.allSettled(jobs.map((job, i) => job(connections[i]!.db)));
+	} finally {
+		await Promise.all(connections.map((c) => c.close()));
+	}
+}
+
 const admin = () => createUser(getDb(), { username: 'root', password, isAdmin: true });
 const member = (username = 'sam') => createUser(getDb(), { username, password });
 
@@ -59,12 +71,11 @@ describe('setup', () => {
 		expect(await getDb().select().from(users)).toHaveLength(1);
 	});
 
-	it('creates one admin when two setups arrive at once', async () => {
-		const results = await Promise.all([
-			setupAdmin(getDb(), { username: 'one', password }),
-			setupAdmin(getDb(), { username: 'two', password })
-		]);
-		expect(results.filter(Boolean)).toHaveLength(1);
+	it('creates one admin when many setups arrive at once', async () => {
+		const results = await atOnce(
+			Array.from({ length: 8 }, (_, i) => (db) => setupAdmin(db, { username: `u${i}`, password }))
+		);
+		expect(results.filter((r) => r.status === 'fulfilled' && r.value)).toHaveLength(1);
 		expect(await getDb().select().from(users)).toHaveLength(1);
 	});
 
@@ -118,12 +129,72 @@ describe('passwords', () => {
 		);
 	});
 
-	it('refuse the 6th try after five failures for a username', async () => {
-		await member('lee');
-		for (let i = 0; i < 5; i++) {
-			await expect(signIn(getDb(), 'lee', 'wrong-password')).rejects.toThrow(/don't match/);
+	const failTimes = async (times: number, username: (i: number) => string, address: string) => {
+		for (let i = 0; i < times; i++) {
+			await expect(signIn(getDb(), username(i), 'wrong-password', address)).rejects.toThrow(
+				/don't match/
+			);
 		}
-		await expect(signIn(getDb(), 'Lee ', password)).rejects.toThrow(/Too many/);
+	};
+
+	it('refuse the 6th try for one name from one address, not from another', async () => {
+		await member('lee');
+		await failTimes(5, () => 'lee', '198.51.100.1');
+
+		await expect(signIn(getDb(), 'Lee ', password, '198.51.100.1')).rejects.toThrow(/Too many/);
+		expect((await signIn(getDb(), 'lee', password, '198.51.100.2')).username).toBe('lee');
+	});
+
+	it('refuse an address after 30 failures across all names', async () => {
+		await member('ada');
+		await failTimes(30, (i) => `guess${i}`, '198.51.100.3');
+
+		await expect(signIn(getDb(), 'ada', password, '198.51.100.3')).rejects.toThrow(/Too many/);
+		expect((await signIn(getDb(), 'ada', password, '198.51.100.4')).username).toBe('ada');
+	});
+
+	it('count failures only, so signing in often is never refused', async () => {
+		await member('max');
+		for (let i = 0; i < 35; i++) await signIn(getDb(), 'max', password, '198.51.100.5');
+		await failTimes(5, () => 'max', '198.51.100.5');
+	});
+
+	const post = (username: string, given: string, address: string) =>
+		call(
+			loginActions.default,
+			fakeEvent('/login', { form: { username, password: given }, address })
+		);
+
+	it('take the address from the request when signing in', async () => {
+		await member('noor');
+		for (let i = 0; i < 5; i++) await post('noor', 'wrong-password', '198.51.100.6');
+
+		expect(await post('noor', password, '198.51.100.6')).toMatchObject({ status: 400 });
+		expect(await post('noor', password, '198.51.100.7')).toMatchObject({ status: 303 });
+	});
+
+	it('count one IPv6 /64 as one address', async () => {
+		await member('ivy');
+		for (let i = 0; i < 5; i++) await post('ivy', 'wrong-password', '2001:db8:5:5::1');
+
+		expect(await post('ivy', password, '2001:db8:5:5:ffff::2')).toMatchObject({ status: 400 });
+		expect(await post('ivy', password, '2001:db8:5:6::2')).toMatchObject({ status: 303 });
+	});
+
+	it('refuse a name no account could have before counting it or asking the database', async () => {
+		const untouchable = new Proxy({} as Db, {
+			get: () => {
+				throw new Error('the database was asked');
+			}
+		});
+		for (const name of ['x'.repeat(41), 'x'.repeat(500_000), 'nul\u0000byte', 'has space', '']) {
+			await expect(signIn(untouchable, name, password, '198.51.100.8')).rejects.toThrow(
+				/don't match/
+			);
+		}
+		await failTimes(40, () => 'y'.repeat(41), '198.51.100.8');
+		await member('zed');
+		expect((await signIn(getDb(), 'zed', password, '198.51.100.8')).username).toBe('zed');
 	});
 
 	it('change only with the current one, and end other sessions', async () => {
@@ -138,7 +209,7 @@ describe('passwords', () => {
 
 		expect(await validateSession(getDb(), here.token)).not.toBeNull();
 		expect(await validateSession(getDb(), elsewhere.token)).toBeNull();
-		expect((await signIn(getDb(), 'kim', 'another long one')).id).toBe(user.id);
+		expect((await signIn(getDb(), 'kim', 'another long one', '192.0.2.1')).id).toBe(user.id);
 	});
 });
 
@@ -187,7 +258,7 @@ describe('sessions', () => {
 		await getDb().update(users).set({ disabled: true }).where(eq(users.id, user.id));
 
 		expect(await validateSession(getDb(), token)).toBeNull();
-		await expect(signIn(getDb(), 'sam', password)).rejects.toThrow(/don't match/);
+		await expect(signIn(getDb(), 'sam', password, '192.0.2.1')).rejects.toThrow(/don't match/);
 	});
 
 	it('arrive as a locked-down cookie, secure over https', async () => {
@@ -229,14 +300,17 @@ describe('the last admin', () => {
 		await expect(setAdmin(getDb(), only.id, false)).rejects.toThrow(InputError);
 	});
 
-	it('survives two demotions at once', async () => {
-		const first = await admin();
-		const second = await createUser(getDb(), { username: 'two', password, isAdmin: true });
+	it('survives many demotions at once', async () => {
+		const admins = [await admin()];
+		for (let i = 0; i < 5; i++) {
+			admins.push(await createUser(getDb(), { username: `a${i}`, password, isAdmin: true }));
+		}
 
-		await Promise.allSettled([
-			setAdmin(getDb(), first.id, false),
-			setDisabled(getDb(), second.id, true)
-		]);
+		await atOnce(
+			admins.map(
+				(user, i) => (db) => (i % 2 ? setDisabled(db, user.id, true) : setAdmin(db, user.id, false))
+			)
+		);
 
 		const left = (await getDb().select().from(users)).filter((u) => u.isAdmin && !u.disabled);
 		expect(left).toHaveLength(1);

@@ -6,11 +6,13 @@ export function fakeEvent(
 	{
 		user = null,
 		form,
-		cookies = {}
+		cookies = {},
+		address = '192.0.2.1'
 	}: {
 		user?: User | null;
 		form?: Record<string, string>;
 		cookies?: Record<string, string>;
+		address?: string;
 	} = {}
 ) {
 	const jar = new Map(Object.entries(cookies));
@@ -22,6 +24,7 @@ export function fakeEvent(
 		params: {},
 		request: new Request(url, body ? { method: 'POST', body } : {}),
 		locals: { user },
+		getClientAddress: () => address,
 		setHeaders: () => {},
 		cookies: {
 			get: (name: string) => jar.get(name),

@@ -14,7 +14,8 @@ RUN npm ci --omit=dev --ignore-scripts
 
 FROM node:24-alpine
 WORKDIR /app
-ENV NODE_ENV=production PORT=3000
+# No form here comes near 64 KB.
+ENV NODE_ENV=production PORT=3000 BODY_SIZE_LIMIT=64K
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=build /app/build ./build
 COPY package.json ./

@@ -35,6 +35,23 @@ up
 expect "$(curl -sS "$ORIGIN/healthz")" ok 'health check'
 expect "$(docker compose exec -T app id -u)" 1000 'the app user'
 
+expect "$(docker inspect -f '{{.HostConfig.Memory}}' "$(docker compose ps -q app)")" 536870912 'memory limit'
+
+# No form is near 64 KB, so a larger post is refused unread.
+head -c 100000 /dev/zero | tr '\0' x >"$work/big"
+expect "$(curl -sS -o "$work/body" -w '%{http_code}' -H "Origin: $ORIGIN" -H 'Accept: text/html' \
+	--data-urlencode "username@$work/big" "$ORIGIN/login")" 413 'an oversized post'
+
+# The proxy settings reach the app only when someone sets them.
+for name in ADDRESS_HEADER XFF_DEPTH; do
+	! docker compose exec -T app printenv "$name" || { echo "$name is set by default" >&2; exit 1; }
+done
+printf 'ADDRESS_HEADER=x-forwarded-for\nXFF_DEPTH=2\n' >"$work/proxy.env"
+docker compose --env-file "$work/proxy.env" up -d --wait --wait-timeout 120
+expect "$(docker compose exec -T app printenv ADDRESS_HEADER)" x-forwarded-for 'ADDRESS_HEADER'
+expect "$(docker compose exec -T app printenv XFF_DEPTH)" 2 'XFF_DEPTH'
+up
+
 expect "$(post /setup)" 303 'setup'
 signs_in
 

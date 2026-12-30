@@ -29,6 +29,9 @@ docker compose up -d --build
 Open the address in `ORIGIN` (by default <http://localhost:3000>). The first visit asks you to
 create the admin account. Add other people under **Admin → People**.
 
+**Finish `/setup` before you expose the app.** Until the first account exists, whoever reaches
+that page becomes the admin.
+
 `ORIGIN` has to be exactly what people type, including the port: forms sent from any other
 address are refused. To reach the app from other devices, put it behind a reverse proxy that
 serves HTTPS and set `ORIGIN=https://rank.example.com`. Phones only install it over HTTPS.
@@ -56,6 +59,8 @@ With Compose, set these in `.env`. An empty value counts as unset.
 | `OIDC_CLIENT_SECRET`  | unset                                  | Its secret, in plain text.                                            |
 | `OIDC_NAME`           | `SSO`                                  | Shown on the button: "Sign in with …".                                |
 | `OIDC_ADMIN_GROUP`    | `admins`                               | Members of this group are admins.                                     |
+| `ADDRESS_HEADER`      | unset                                  | Header your reverse proxy puts the client address in. See below.      |
+| `XFF_DEPTH`           | `1`                                    | How many proxies add to `X-Forwarded-For`. See below.                 |
 
 Running the app without Compose, also set:
 
@@ -64,6 +69,24 @@ Running the app without Compose, also set:
 | `DATABASE_URL` | required  | `postgres://user:password@host:5432/database` |
 | `PORT`         | `3000`    | Port the app listens on.                      |
 | `HOST`         | `0.0.0.0` | Address it listens on.                        |
+
+## Behind a reverse proxy
+
+Password sign-in is limited to 5 failures per username and client address, and 30 failures per
+client address across all names, each per 15 minutes. IPv6 addresses are counted by /64.
+
+Behind a proxy the app only sees the proxy's address, so **unless you set these, everyone shares
+one limit**: one person's wrong guesses can stop others from signing in.
+
+- `ADDRESS_HEADER=x-forwarded-for` reads the address from that header. With several proxies in a
+  row, set `XFF_DEPTH` to their number; the app counts that many entries from the right.
+- With a header your proxy overwrites with a single address, such as `X-Real-IP`, name that one
+  instead and leave `XFF_DEPTH` out.
+
+**Set them only if every request comes through a proxy that sets the header, and get the depth
+right. A wrong setting lets clients fake their address** and guess without limit. If people can
+also reach the app's port directly, don't set them. Leave a line out rather than leaving it
+empty.
 
 ## Single sign-on
 
@@ -112,6 +135,8 @@ OIDC_NAME=Authelia
 - An account is created at someone's first sign-in. It is matched by the provider's subject only,
   so it is never linked to a password account with the same name.
 - The provider decides the admin role at every sign-in.
+- Removing someone at the provider takes effect only at their next sign-in, and a session in use
+  keeps renewing. To remove them now, disable them under **Admin → People**.
 - Disabling someone under **Admin → People** signs them out and keeps them out.
 - With single sign-on, password sign-in is off. Set `PASSWORD_LOGIN=true` to keep both.
 

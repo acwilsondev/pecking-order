@@ -14,15 +14,20 @@ export type NewUser = {
 	isAdmin?: boolean;
 };
 
-const limiter = createLimiter();
+const MAX_USERNAME = 40;
+const USERNAME = /^[\p{L}\p{N}._-]+$/u;
+
+// Failures per username and address together, and per address across all names.
+const perAccount = createLimiter({ max: 5 });
+const perAddress = createLimiter({ max: 30 });
 const NO_MATCH = "That username and password don't match.";
 let dummyHash: Promise<string> | undefined;
 
 export const usernameKey = (username: string) => username.normalize('NFKC').trim().toLowerCase();
 
 function cleanUsername(username: string): string {
-	const name = cleanText(usernameKey(username), 'The username', 40);
-	if (!/^[\p{L}\p{N}._-]+$/u.test(name)) {
+	const name = cleanText(usernameKey(username), 'The username', MAX_USERNAME);
+	if (!USERNAME.test(name)) {
 		throw new InputError('A username can use letters, numbers, dots, dashes and underscores.');
 	}
 	return name;
@@ -78,17 +83,39 @@ export async function createUser(db: Db, input: NewUser): Promise<User> {
 	return user;
 }
 
-export async function signIn(db: Db, username: string, password: string): Promise<User> {
+/** The stored form of a name typed at sign-in, or null when no account could have it. */
+function lookupName(username: string): string | null {
+	// Measured before anything else is done with it: it may be hundreds of kilobytes.
+	if (username.length > 4 * MAX_USERNAME) return null;
 	const key = usernameKey(username);
-	if (!limiter.attempt(key)) {
-		throw new InputError('Too many tries. Wait 15 minutes and try again.');
+	return [...key].length <= MAX_USERNAME && USERNAME.test(key) ? key : null;
+}
+
+export async function signIn(
+	db: Db,
+	username: string,
+	password: string,
+	address: string
+): Promise<User> {
+	const key = lookupName(username);
+	if (key === null) throw new InputError(NO_MATCH);
+
+	const tooMany = new InputError('Too many tries. Wait 15 minutes and try again.');
+	const account = `${address} ${key}`;
+	if (!perAddress.attempt(address)) throw tooMany;
+	if (!perAccount.attempt(account)) {
+		// No password was checked, so it is not one of the address's failures.
+		perAddress.refund(address);
+		throw tooMany;
 	}
+
 	const [user] = await db.select().from(users).where(eq(users.username, key));
 	// Check something either way, so the response time doesn't say whether the name exists.
 	const hash = user?.passwordHash ?? (await (dummyHash ??= hashPassword('no such account')));
 	const matches = await verifyPassword(hash, password);
 	if (!user?.passwordHash || user.disabled || !matches) throw new InputError(NO_MATCH);
-	limiter.reset(key);
+	perAccount.reset(account);
+	perAddress.refund(address);
 	return user;
 }
 

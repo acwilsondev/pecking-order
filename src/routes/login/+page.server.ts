@@ -1,4 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
+import { clientAddress } from '#lib/server/auth/client-address.ts';
 import { setSessionCookie } from '#lib/server/auth/cookie.ts';
 import { createSession } from '#lib/server/auth/session.ts';
 import { hasUsers, signIn } from '#lib/server/auth/users.ts';
@@ -22,13 +23,14 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ request, cookies }) => {
+	default: async (event) => {
+		const { request, cookies } = event;
 		if (!readConfig().passwordLogin) error(404, 'Password sign-in is off.');
 		const form = await request.formData();
 		const username = text(form, 'username');
 		return attempt(
 			async () => {
-				const user = await signIn(getDb(), username, text(form, 'password'));
+				const user = await signIn(getDb(), username, text(form, 'password'), clientAddress(event));
 				setSessionCookie(cookies, (await createSession(getDb(), user.id)).token);
 				redirect(303, '/');
 			},
