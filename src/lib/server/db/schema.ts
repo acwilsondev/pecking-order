@@ -1,0 +1,124 @@
+import {
+	boolean,
+	date,
+	index,
+	integer,
+	jsonb,
+	pgEnum,
+	pgTable,
+	primaryKey,
+	text,
+	timestamp,
+	unique,
+	uuid
+} from 'drizzle-orm/pg-core';
+
+export type FieldDef = { key: string; label: string; type: 'text' | 'number' };
+export type FieldValues = Record<string, string | number>;
+
+const id = () => uuid('id').primaryKey().defaultRandom();
+const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
+
+export const bucketEnum = pgEnum('bucket', ['liked', 'fine', 'disliked']);
+export const resultEnum = pgEnum('result', ['new', 'existing', 'tie']);
+
+export const users = pgTable('users', {
+	id: id(),
+	username: text('username').notNull().unique(),
+	displayName: text('display_name').notNull(),
+	passwordHash: text('password_hash'),
+	oidcSubject: text('oidc_subject').unique(),
+	isAdmin: boolean('is_admin').notNull().default(false),
+	disabled: boolean('disabled').notNull().default(false),
+	createdAt: createdAt()
+});
+
+export const sessions = pgTable('sessions', {
+	tokenHash: text('token_hash').primaryKey(),
+	userId: uuid('user_id')
+		.notNull()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+	createdAt: createdAt()
+});
+
+export const topics = pgTable('topics', {
+	id: id(),
+	slug: text('slug').notNull().unique(),
+	name: text('name').notNull(),
+	icon: text('icon').notNull(),
+	doneLabel: text('done_label').notNull(),
+	wantLabel: text('want_label').notNull(),
+	fields: jsonb('fields').$type<FieldDef[]>().notNull().default([]),
+	archived: boolean('archived').notNull().default(false),
+	createdAt: createdAt()
+});
+
+export const items = pgTable(
+	'items',
+	{
+		id: id(),
+		topicId: uuid('topic_id')
+			.notNull()
+			.references(() => topics.id),
+		name: text('name').notNull(),
+		nameKey: text('name_key').notNull(),
+		fields: jsonb('fields').$type<FieldValues>().notNull().default({}),
+		createdBy: uuid('created_by')
+			.notNull()
+			.references(() => users.id),
+		createdAt: createdAt()
+	},
+	(t) => [index('items_topic_name_key').on(t.topicId, t.nameKey)]
+);
+
+const itemId = (column = 'item_id') =>
+	uuid(column)
+		.notNull()
+		.references(() => items.id, { onDelete: 'cascade' });
+const userId = () =>
+	uuid('user_id')
+		.notNull()
+		.references(() => users.id, { onDelete: 'cascade' });
+
+export const rankings = pgTable(
+	'rankings',
+	{
+		id: id(),
+		userId: userId(),
+		topicId: uuid('topic_id')
+			.notNull()
+			.references(() => topics.id),
+		itemId: itemId(),
+		bucket: bucketEnum('bucket').notNull(),
+		position: integer('position').notNull(),
+		note: text('note').notNull().default(''),
+		doneOn: date('done_on', { mode: 'string' }),
+		createdAt: createdAt(),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		unique('rankings_user_item').on(t.userId, t.itemId),
+		index('rankings_user_topic').on(t.userId, t.topicId, t.bucket, t.position)
+	]
+);
+
+export const wants = pgTable(
+	'wants',
+	{ userId: userId(), itemId: itemId(), createdAt: createdAt() },
+	(t) => [primaryKey({ columns: [t.userId, t.itemId] })]
+);
+
+export const matchups = pgTable('matchups', {
+	id: id(),
+	userId: userId(),
+	itemId: itemId(),
+	opponentId: itemId('opponent_id'),
+	result: resultEnum('result').notNull(),
+	createdAt: createdAt()
+});
+
+export type User = typeof users.$inferSelect;
+export type Topic = typeof topics.$inferSelect;
+export type Item = typeof items.$inferSelect;
+export type Ranking = typeof rankings.$inferSelect;
