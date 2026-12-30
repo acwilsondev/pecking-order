@@ -65,11 +65,11 @@
 - `testDb(): Promise<{ db: Db; url: string; close(): Promise<void> }>` in `tests/support/pg.ts`: a fresh, migrated database per test file on one server started by Vitest's global setup on a free port.
 - Scripts: `dev`, `build`, `check`, `lint`, `test:unit`, `test:db`, `test:e2e`, `db:dev`. The three test scripts must be safe to run at the same time.
 
-- [ ] Scaffold SvelteKit with strict TypeScript, ESLint and Prettier. Commit.
-- [ ] Write failing tests: migrations run twice without error; the starter topics `restaurants` (fields city, cuisine; labels "Been", "Want to try") and `movies` (field year; labels "Watched", "Want to watch") exist once after two runs; an archived starter topic stays archived after another run.
-- [ ] Implement the schema and generated migrations. Insert starter topics in a migration, so they are never re-added. `runMigrations` takes a Postgres advisory lock.
-- [ ] Add `GET /healthz`: 200 `ok` when `select 1` succeeds, otherwise 503. Test both.
-- [ ] Run `npm run check`, `lint`, `test:db`, `build`; all pass. Commit.
+- [x] Scaffold SvelteKit with strict TypeScript, ESLint and Prettier. Commit.
+- [x] Write failing tests: migrations run twice without error; the starter topics `restaurants` (fields city, cuisine; labels "Been", "Want to try") and `movies` (field year; labels "Watched", "Want to watch") exist once after two runs; an archived starter topic stays archived after another run.
+- [x] Implement the schema and generated migrations. Insert starter topics in a migration, so they are never re-added. `runMigrations` takes a Postgres advisory lock.
+- [x] Add `GET /healthz`: 200 `ok` when `select 1` succeeds, otherwise 503. Test both.
+- [x] Run `npm run check`, `lint`, `test:db`, `build`; all pass. Commit.
 
 ### Task 2: Matchup engine and scores
 
@@ -85,7 +85,7 @@ score(bucket: Bucket, index: number, count: number): number
 SCORES_VISIBLE_FROM = 5
 ```
 
-- [ ] Write failing tests:
+- [x] Write failing tests:
 ```ts
 expect(opponentIndex(start(0))).toBeNull();
 // for every n in 0..100 and every target index: answering truthfully lands on the target
@@ -97,7 +97,7 @@ expect([0,1,2,3,4].map(i => score('liked', i, 5))).toEqual([10, 9.2, 8.4, 7.5, 6
 expect([score('fine',0,2), score('fine',1,2)]).toEqual([6.6, 3.4]);
 expect([score('disliked',0,2), score('disliked',1,2)]).toEqual([3.3, 0]);
 ```
-- [ ] Implement. Compute scores in tenths (integers) with ties rounded half up, so floating point cannot change a result. Tests pass. Commit.
+- [x] Implement. Compute scores in tenths (integers) with ties rounded half up, so floating point cannot change a result. Tests pass. Commit.
 
 ### Task 3: Topics and items
 
@@ -115,10 +115,10 @@ updateItem(db, id: string, input: { name; fields }): Promise<Item>
 deleteItem(db, actor: User, id: string): Promise<void>   // throws Forbidden
 ```
 
-- [ ] Write failing tests: `"  joe's   PIZZA "` matches `Joe's Pizza`; the same name in another topic does not match; `confirmedNew: true` creates a second item; `"   "` is refused; a name of emoji or accented letters is kept; names over 200 characters are refused; a non-number in a number field is refused; adding to an archived topic is refused.
-- [ ] Write failing tests for fields: after a field is removed from a topic, its old values remain in `items.fields`, `updateItem` preserves them, and reads still work; a field's key does not change when its label does; a stored value that no longer fits a changed type does not break reads.
-- [ ] Write failing tests for deletion: the creator can delete an item nobody else has ranked or saved; if someone else has, only an admin can; a non-creator cannot.
-- [ ] Implement. Tests pass. Commit.
+- [x] Write failing tests: `"  joe's   PIZZA "` matches `Joe's Pizza`; the same name in another topic does not match; `confirmedNew: true` creates a second item; `"   "` is refused; a name of emoji or accented letters is kept; names over 200 characters are refused; a non-number in a number field is refused; adding to an archived topic is refused.
+- [x] Write failing tests for fields: after a field is removed from a topic, its old values remain in `items.fields`, `updateItem` preserves them, and reads still work; a field's key does not change when its label does; a stored value that no longer fits a changed type does not break reads.
+- [x] Write failing tests for deletion: the creator can delete an item nobody else has ranked or saved; if someone else has, only an admin can; a non-creator cannot.
+- [x] Implement. Tests pass. Commit.
 
 ### Task 4: Rankings, want list and compare
 
@@ -138,26 +138,26 @@ compare(db, userA, userB, topicId): Promise<{ item; a: RankedEntry; b: RankedEnt
 
 `saveRanking` runs in one transaction: take an advisory lock for the user and topic, load the bucket's order without the item, and replay the answers through the engine. Each `opponentId` must equal the item at `opponentIndex`, and the replay must finish exactly when the answers do; otherwise return `stale` and write nothing. Then remove any old ranking, insert the new one, renumber both affected buckets 0..n-1, append the matchups and remove the want.
 
-- [ ] Write failing tests: first item needs no answers; items land in the expected order; a tie lands just below its opponent; re-ranking moves an item between buckets with both renumbered; removing closes the gap; ranking removes the want; matchup answers are stored.
-- [ ] Write failing tests: an opponent that has moved, too few answers, and too many answers each return `stale` and leave rankings, wants and matchups unchanged.
-- [ ] Write failing concurrency tests on separate connections: 10 simultaneous saves of different first items leave positions 0..n-1; the same save sent twice at once leaves one ranking.
-- [ ] Write failing tests: scores are null with 4 ranked items and set with 5 across all buckets; `rank` runs liked, then fine, then disliked; `compare` returns only shared items, in A's order.
-- [ ] Implement. Tests pass. Commit.
+- [x] Write failing tests: first item needs no answers; items land in the expected order; a tie lands just below its opponent; re-ranking moves an item between buckets with both renumbered; removing closes the gap; ranking removes the want; matchup answers are stored.
+- [x] Write failing tests: an opponent that has moved, too few answers, and too many answers each return `stale` and leave rankings, wants and matchups unchanged.
+- [x] Write failing concurrency tests on separate connections: 10 simultaneous saves of different first items leave positions 0..n-1; the same save sent twice at once leaves one ranking.
+- [x] Write failing tests: scores are null with 4 ranked items and set with 5 across all buckets; `rank` runs liked, then fine, then disliked; `compare` returns only shared items, in A's order.
+- [x] Implement. Tests pass. Commit.
 
 ### Task 5: Password sign-in and accounts
 
 **Interfaces — Produces:** `hashPassword`, `verifyPassword`, `createSession(db, userId): Promise<{ token; expiresAt }>`, `validateSession(db, token): Promise<User | null>`, `endSession`, `event.locals.user`. Config `PASSWORD_LOGIN` defaults to `true`, or to `false` when OIDC is configured. Sessions last 30 days, renewed when under 15 remain. The cookie is HttpOnly, SameSite=Lax, and Secure when `ORIGIN` is https. Only a SHA-256 of the token is stored.
 
-- [ ] Write failing tests: `/setup` creates an admin only while there are no users, and two simultaneous setups create one; `/setup` is 404 when password login is off; a wrong password and an unknown user get the same message; the 6th failure for a username within 15 minutes is refused; a disabled user's existing session stops working; passwords under 10 characters are refused.
-- [ ] Write a failing test that walks every route file and asserts that an anonymous request is redirected or refused unless the route is on the public list, and that a non-admin gets 403 for every `/admin` load and action.
-- [ ] Implement sign-in, sign-out, `/setup`, change own password, and `/admin/users` (create, disable, reset password, toggle admin). The last enabled admin cannot be disabled or demoted. Tests pass. Commit.
+- [x] Write failing tests: `/setup` creates an admin only while there are no users, and two simultaneous setups create one; `/setup` is 404 when password login is off; a wrong password and an unknown user get the same message; within 15 minutes, the 6th failure for one username from one client address is refused, as is any try from an address after 30 failures across all names (IPv6 counted by /64); a disabled user's existing session stops working; passwords under 10 characters are refused.
+- [x] Write a failing test that walks every route file and asserts that an anonymous request is redirected or refused unless the route is on the public list, and that a non-admin gets 403 for every `/admin` load and action.
+- [x] Implement sign-in, sign-out, `/setup`, change own password, and `/admin/users` (create, disable, reset password, toggle admin). The last enabled admin cannot be disabled or demoted. Tests pass. Commit.
 
 ### Task 6: Single sign-on
 
 **Interfaces — Produces:** `/auth/login`, `/auth/callback`. Config: `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_NAME` (default "SSO"), `OIDC_ADMIN_GROUP` (default `admins`). Scopes: `openid profile email groups`.
 
-- [ ] Write failing tests against a small in-process OIDC server in `tests/support/oidc.ts`: first sign-in creates a user; the second reuses it by subject; groups are read from the userinfo endpoint; membership of `admins` sets the admin role; signing in after removal from the group clears it; a wrong state or nonce is refused; a username already used by a password account gets a numeric suffix and never links to that account; a disabled user is refused.
-- [ ] Implement with openid-client using PKCE, state and nonce. Fetch the provider's metadata on first use, so the app starts while Authelia is down. Tests pass. Commit.
+- [x] Write failing tests against a small in-process OIDC server in `tests/support/oidc.ts`: first sign-in creates a user; the second reuses it by subject; groups are read from the userinfo endpoint; membership of `admins` sets the admin role; signing in after removal from the group clears it; a wrong state or nonce is refused; a username already used by a password account gets a numeric suffix and never links to that account; a disabled user is refused.
+- [x] Implement with openid-client using PKCE, state and nonce. Fetch the provider's metadata on first use, so the app starts while Authelia is down. Tests pass. Commit.
 
 ### Task 7: Add-and-rank flow
 
@@ -165,23 +165,23 @@ compare(db, userA, userB, topicId): Promise<{ item; a: RankedEntry; b: RankedEnt
 
 Flow: name and extra fields → "Is it this one?" when names match, with "No, add a new one" → "How was it?" with **Liked it / It was fine / Didn't like it** → "Which did you prefer?" with two large buttons, **Too close to call** and **Undo** → result showing rank and score, with note and date → list. "Want to try" is offered beside ranking at the first step.
 
-- [ ] Write failing Playwright tests at 390x844: rank five restaurants and check the order and scores; reuse an existing item through the prompt; undo steps back one matchup, and from the first returns to the bucket choice; leaving mid-matchup leaves the list unchanged; a list changed in a second browser context shows "Your list changed. Start this one again."; the whole flow works by keyboard.
-- [ ] Implement with the ranking saved when the last matchup is answered; note and date save separately from the result screen. Tests pass.
-- [ ] Take screenshots of each step in light and dark, look at them, and fix what is off. Commit.
+- [x] Write failing Playwright tests at 390x844: rank five restaurants and check the order and scores; reuse an existing item through the prompt; undo steps back one matchup, and from the first returns to the bucket choice; leaving mid-matchup leaves the list unchanged; a list changed in a second browser context shows "Your list changed. Start this one again."; the whole flow works by keyboard.
+- [x] Implement with the ranking saved when the last matchup is answered; note and date save separately from the result screen. Tests pass.
+- [x] Take screenshots of each step in light and dark, look at them, and fix what is off. Commit.
 
 ### Task 8: Lists, compare and admin screens
 
 **Interfaces — Consumes:** Tasks 3–5. **Produces:** `/t/[slug]` tabs (done, want, compare), `/t/[slug]/item/[id]`, `/admin/topics`, `/account`.
 
-- [ ] Write failing Playwright tests: filter a list by an extra field; rank an item straight from the want list and see it leave; re-rank, remove, and edit a note; open another person's list and the shared items side by side; an admin adds a topic with a custom field and its own labels, then archives it; an archived topic leaves the home page but its lists open by link, read-only; a non-admin sees no admin links; a name containing `<script>` shows as text.
-- [ ] Implement, including empty states that say what to do next. Tests pass.
-- [ ] Take and check screenshots as in Task 7. Commit.
+- [x] Write failing Playwright tests: filter a list by an extra field; rank an item straight from the want list and see it leave; re-rank, remove, and edit a note; open another person's list and the shared items side by side; an admin adds a topic with a custom field and its own labels, then archives it; an archived topic leaves the home page but its lists open by link, read-only; a non-admin sees no admin links; a name containing `<script>` shows as text.
+- [x] Implement, including empty states that say what to do next. Tests pass.
+- [x] Take and check screenshots as in Task 7. Commit.
 
 ### Task 9: Install, package and document
 
-- [ ] Add a web manifest, icons, and a service worker that caches only static assets. Test that signed-in pages are never cached.
-- [ ] Write a multi-stage `Dockerfile` (non-root, `HEALTHCHECK` on `/healthz`) and `compose.yaml` with the app, `postgres:18`, a named volume and an `.env.example` without real secrets.
-- [ ] Write `ci.yml` with separate parallel jobs for check and lint, unit, database, and browser tests, plus an image job that builds both platforms on native runners, starts the compose stack, waits for `/healthz`, signs up through `/setup`, restarts, checks the data survived, and prints idle memory for both containers. Fail over 250 MB.
-- [ ] Publish the image only from `main`, tagged with the commit hash and `latest`.
-- [ ] Write the README: what it is, quick start, every environment variable, Authelia client example with placeholder values, backup and restore with `pg_dump`.
-- [ ] Run every local check and test. Commit.
+- [x] Add a web manifest, icons, and a service worker that caches only static assets. Test that signed-in pages are never cached.
+- [x] Write a multi-stage `Dockerfile` (non-root, `HEALTHCHECK` on `/healthz`) and `compose.yaml` with the app, `postgres:18`, a named volume and an `.env.example` without real secrets.
+- [x] Write `ci.yml` with separate parallel jobs for check and lint, unit, database, and browser tests, plus an image job that builds both platforms on native runners, starts the compose stack, waits for `/healthz`, signs up through `/setup`, restarts, checks the data survived, and prints idle memory for both containers. Fail over 250 MB.
+- [x] Publish the image only from `main`, tagged with the commit hash and `latest`.
+- [x] Write the README: what it is, quick start, every environment variable, Authelia client example with placeholder values, backup and restore with `pg_dump`.
+- [x] Run every local check and test. Commit.

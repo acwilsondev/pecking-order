@@ -1,0 +1,90 @@
+import { fieldValue } from '#lib/format.ts';
+import type { FieldDef, Item } from '#lib/server/db/schema.ts';
+import { compare } from '#lib/server/compare.ts';
+import { getDb } from '#lib/server/db/app.ts';
+import { attempt, requireUser, text } from '#lib/server/http.ts';
+import { itemOf, topicOr404 } from '#lib/server/pages.ts';
+import { otherRankers, rankedList } from '#lib/server/rankings.ts';
+import { removeWant, wantList } from '#lib/server/wants.ts';
+import type { Actions, PageServerLoad } from './$types';
+
+/** The filters for a list: one per extra field that has more than one value in it. */
+function filters(defs: FieldDef[], items: Item[], query: URLSearchParams) {
+	return defs.flatMap((def) => {
+		const selected = query.get(`f.${def.key}`) ?? '';
+		const values = new Set(
+			items.map((item) => String(fieldValue(item.fields, def.key) ?? '')).filter((value) => value)
+		);
+		if (selected) values.add(selected);
+		if (values.size < 2 && !selected) return [];
+		return [
+			{
+				key: def.key,
+				label: def.label,
+				selected,
+				values: [...values].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+			}
+		];
+	});
+}
+
+const matching = (item: Item, active: { key: string; selected: string }[]) =>
+	active.every((f) => !f.selected || String(fieldValue(item.fields, f.key) ?? '') === f.selected);
+
+export const load: PageServerLoad = async ({ locals, params, url }) => {
+	const user = requireUser(locals);
+	const db = getDb();
+	const topic = await topicOr404(db, params.slug);
+	const asked = url.searchParams.get('tab');
+	const tab = asked === 'want' || asked === 'compare' ? asked : 'done';
+
+	if (tab === 'compare') {
+		const people = await otherRankers(db, user.id, { topicId: topic.id });
+		const person = people.find((p) => p.id === url.searchParams.get('with'));
+		const [theirs, shared] = person
+			? await Promise.all([
+					rankedList(db, person.id, topic.id),
+					compare(db, user.id, person.id, topic.id)
+				])
+			: [[], []];
+		return { topic, tab, people, person, theirs, shared };
+	}
+
+	if (tab === 'want') {
+		const all = await wantList(db, user.id, topic.id);
+		const active = filters(topic.fields, all, url.searchParams);
+		return {
+			topic,
+			tab,
+			filters: active,
+			total: all.length,
+			wanted: all.filter((item) => matching(item, active))
+		};
+	}
+
+	const all = await rankedList(db, user.id, topic.id);
+	const active = filters(
+		topic.fields,
+		all.map((entry) => entry.item),
+		url.searchParams
+	);
+	return {
+		topic,
+		tab,
+		filters: active,
+		total: all.length,
+		ranked: all.filter((entry) => matching(entry.item, active))
+	};
+};
+
+export const actions: Actions = {
+	unwant: async ({ request, locals, params }) => {
+		const user = requireUser(locals);
+		const topic = await topicOr404(getDb(), params.slug);
+		const form = await request.formData();
+		return attempt(async () => {
+			const item = await itemOf(getDb(), topic, text(form, 'itemId'));
+			await removeWant(getDb(), user.id, item.id);
+		});
+	}
+};
