@@ -46,8 +46,10 @@ serves HTTPS and set `ORIGIN=https://rank.example.com`. Phones only install it o
 block everyone's password sign-in.
 
 Instead of building, you can use the image published from `main`,
-`ghcr.io/<owner>/pecking-order`, tagged `latest` and by commit hash: set
-`PECKING_ORDER_IMAGE` in `.env`, then run `docker compose up -d --no-build`.
+`ghcr.io/<owner>/pecking-order`: set `PECKING_ORDER_IMAGE` in `.env`, then run
+`docker compose up -d --no-build`. Every merge to `main` is a
+[release](../../releases) with its own version, such as `0.4.0`, so tools like Renovate can keep it up
+to date. The image is also tagged `latest` and by commit hash.
 
 The database is migrated when the app starts, so updating is `git pull` and the same
 `docker compose up` command. Back up first.
