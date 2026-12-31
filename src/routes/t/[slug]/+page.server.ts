@@ -89,6 +89,8 @@ export const load: PageServerLoad = async ({ cookies, locals, params, url }) => 
 		sort,
 		timeZone,
 		total: all.length,
+		// Two in one group, whatever the filters show.
+		arena: !topic.archived && new Set(all.map((entry) => entry.bucket)).size < all.length,
 		ranked: shown.map((entry) => ({ ...entry, ago: rankedAgo(entry.rankedAt, now, timeZone) }))
 	};
 };

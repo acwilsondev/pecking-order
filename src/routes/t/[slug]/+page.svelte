@@ -47,6 +47,9 @@
 
 {#if data.tab === 'done' && data.ranked}
 	<TimeZone used={data.timeZone!} />
+	{#if data.arena}
+		<a class="button arena" href="{base}/arena">You sure?</a>
+	{/if}
 	<Filters filters={data.filters} tab="done" sort={data.total ? data.sort : undefined} />
 	{#if data.ranked.length}
 		<RankedList entries={data.ranked} fields={data.topic.fields} slug={data.topic.slug} {posters} />
@@ -174,6 +177,11 @@
 	.tabs a[aria-current] {
 		color: var(--accent);
 		border-color: var(--accent);
+	}
+
+	.arena {
+		display: flex;
+		margin-bottom: 12px;
 	}
 
 	.name {

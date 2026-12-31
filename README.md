@@ -9,6 +9,8 @@ group take 7 questions at most.
 - **Topics** you define: restaurants, movies, books, anything, each with a few extra fields.
 - **Ranked and want-to-try lists**, filtered by those fields, with notes and dates. Each ranking
   says how long ago it was made, and the list sorts by that, to find old opinions worth another look.
+- **You sure?** puts what you have ranked head to head again, a pair at a time. Each answer is
+  saved as you give it and can be taken back, and picking the lower one moves it up.
 - **Suggestions while you type**, so nothing gets added twice. They forgive typos and accents.
 - **Films from [TMDB](#films-from-tmdb)**, if you want: pick one and its year, director and poster
   come with it.
