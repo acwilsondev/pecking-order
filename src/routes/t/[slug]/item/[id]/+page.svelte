@@ -125,13 +125,17 @@
 					{#each data.topic.fields as field (field.key)}
 						<label>
 							{field.label}
-							<input
-								name="field.{field.key}"
-								autocomplete="off"
-								inputmode={field.type === 'number' ? 'decimal' : 'text'}
-								defaultValue={String(fieldValue(data.item.fields, field.key) ?? '')}
-								disabled={supplied.includes(field.key)}
-							/>
+							<!-- Made again when TMDB takes the field or gives it back: typed in before, it would
+							     go on showing that over what is stored. -->
+							{#key supplied.includes(field.key)}
+								<input
+									name="field.{field.key}"
+									autocomplete="off"
+									inputmode={field.type === 'number' ? 'decimal' : 'text'}
+									defaultValue={String(fieldValue(data.item.fields, field.key) ?? '')}
+									disabled={supplied.includes(field.key)}
+								/>
+							{/key}
 						</label>
 					{/each}
 					{#if supplied.length}
