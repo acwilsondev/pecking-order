@@ -131,7 +131,7 @@
 		void send<Answered>('?/answer', fields, (result) => {
 			list = result.list;
 			if (result.kind === 'stale') {
-				notice = 'Your list changed. Here is another pair.';
+				notice = 'Your list changed.';
 			} else {
 				history = [...history, { id, pair }];
 				answered++;
@@ -139,6 +139,7 @@
 				notice = move ? `${move.name} moved from #${move.from} to #${move.to}` : '';
 			}
 			next();
+			if (result.kind === 'stale' && current) notice += ' Here is another pair.';
 		});
 	}
 

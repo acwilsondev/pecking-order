@@ -304,3 +304,19 @@ test('the arena works by keyboard', async ({ page, app, user }) => {
 	await expect(page.getByTestId('summary')).toBeVisible();
 	await tabTo(page.getByRole('link', { name: 'Back to Restaurants' }));
 });
+
+test('a changed list with nothing left to ask promises no other pair', async ({
+	page,
+	app,
+	user
+}) => {
+	const [, b] = await ranked(app.db, user, ['A', 'B']);
+	await page.goto('/t/restaurants/arena');
+	await pair(page);
+	await removeRanking(app.db, user.id, b!.id);
+
+	await press(page, higher(page));
+
+	await expect(sure(page)).toBeVisible();
+	await expect(page.getByRole('status')).toHaveText('Your list changed.');
+});
