@@ -281,6 +281,17 @@ ol.plain {
 	white-space: nowrap;
 }
 
+/* A long list is not laid out where nobody is looking, so that narrowing it stays quick. */
+.long > li {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 76px;
+}
+
+/* Nothing of such a row may be drawn outside it, so its focus ring goes inside. */
+.long > li :focus-visible {
+	outline-offset: -3px;
+}
+
 /* A row in a list of topics or items. */
 .entry {
 	justify-content: flex-start;

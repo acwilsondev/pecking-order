@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
 	import Message from '#lib/components/Message.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import Rating from '#lib/components/Rating.svelte';
@@ -22,8 +23,9 @@
 	let manual = $derived(
 		Boolean(form && 'message' in form) || Object.values(typed?.fields ?? {}).some(Boolean)
 	);
-	// What is in the name box; after a failed save, what was typed.
-	let name = $derived(typed?.name ?? '');
+	// What is in the name box: after a failed save, what was typed; else what a search on a list
+	// did not find, if that is how one got here.
+	let name = $derived(typed?.name ?? page.url.searchParams.get('name') ?? '');
 	// Something picked from the suggestions that still needs "rank it" or "save for later".
 	let chosen = $state<{
 		/** An item that is already here, or else a film from TMDB. */
@@ -98,6 +100,10 @@
 	const focusIfChosen = (node: HTMLElement) => {
 		if (chosen) node.focus();
 	};
+
+	onMount(() => {
+		if (name && !typed) search(name);
+	});
 
 	// A second tap while the first is on its way would add the item twice.
 	let sending = $state(false);

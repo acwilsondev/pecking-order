@@ -9,19 +9,22 @@
 		entries,
 		fields,
 		slug,
-		posters = false
+		posters = false,
+		shown
 	}: {
 		/** `ago` says when it was ranked; only your own list has it. */
 		entries: (OthersEntry & { ago?: string })[];
 		fields: FieldDef[];
 		slug: string;
 		posters?: boolean;
+		/** The items a search has left, by id. The others stay, unseen. */
+		shown?: ReadonlySet<string>;
 	} = $props();
 </script>
 
-<ol class="plain" data-testid="ranked">
+<ol class={['plain', { long: entries.length > 100 }]} data-testid="ranked">
 	{#each entries as entry (entry.item.id)}
-		<li>
+		<li hidden={shown && !shown.has(entry.item.id)}>
 			<a class="entry" href="/t/{slug}/item/{entry.item.id}">
 				<Rating bucket={entry.bucket} score={entry.score} />
 				{#if posters}<Poster path={entry.item.posterPath} />{/if}

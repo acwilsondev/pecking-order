@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { afterNavigate } from '$app/navigation';
+	import { page } from '$app/state';
 	import Filters from '#lib/components/Filters.svelte';
 	import Message from '#lib/components/Message.svelte';
 	import Poster from '#lib/components/Poster.svelte';
@@ -8,6 +11,7 @@
 	import TimeZone from '#lib/components/TimeZone.svelte';
 	import { rankedAgo } from '#lib/dates.ts';
 	import { subtitle } from '#lib/format.ts';
+	import { SEARCH_FROM, searchable, searchKey } from '#lib/list-search.ts';
 
 	let { data, form } = $props();
 
@@ -29,7 +33,40 @@
 		['want', data.topic.wantLabel],
 		['compare', 'Compare']
 	]);
+
+	// The search is the browser's own to narrow by: the whole list is here.
+	let q = $state(untrack(() => page.url.searchParams.get('q') ?? ''));
+	afterNavigate(() => {
+		q = new URL(location.href).searchParams.get('q') ?? '';
+	});
+
+	const listed = $derived(
+		data.ranked?.map((entry) => entry.item) ??
+			data.wanted ??
+			data.theirs?.map((entry) => entry.item) ??
+			[]
+	);
+	// Counting the whole list, not what the filters leave.
+	const search = $derived((data.total ?? data.theirs?.length ?? 0) >= SEARCH_FROM);
+	// Worked out once for the list, so that each key pressed only has to look.
+	const keys = $derived(
+		listed.map((item) => [item.id, searchable(data.topic.fields, item)] as const)
+	);
+	const wanting = $derived(search ? searchKey(q) : '');
+	const shown = $derived(
+		new Set(keys.filter(([, key]) => key.includes(wanting)).map(([id]) => id))
+	);
+	const matches = $derived(wanting ? shown.size : null);
 </script>
+
+{#snippet unfound()}
+	<div class="empty">
+		<p>Nothing matches “{q.trim()}”.</p>
+		{#if open}
+			<a class="button" href="{base}/add?name={encodeURIComponent(q.trim())}">Add “{q.trim()}”</a>
+		{/if}
+	</div>
+{/snippet}
 
 <svelte:head><title>{data.topic.name} · Pecking Order</title></svelte:head>
 
@@ -62,9 +99,27 @@
 	{#if data.arena}
 		<a class="button arena" href="{base}/arena">You sure?</a>
 	{/if}
-	<Filters filters={data.filters} tab="done" sort={data.total ? data.sort : undefined} />
+	<Filters
+		filters={data.filters}
+		tab="done"
+		sort={data.total ? data.sort : undefined}
+		{search}
+		bind:q
+		{matches}
+	/>
 	{#if ranked.length}
-		<RankedList entries={ranked} fields={data.topic.fields} slug={data.topic.slug} {posters} />
+		<RankedList
+			entries={ranked}
+			fields={data.topic.fields}
+			slug={data.topic.slug}
+			{posters}
+			{shown}
+		/>
+	{/if}
+	{#if matches === 0}
+		{@render unfound()}
+	{:else if ranked.length}
+		<!-- The list says it all. -->
 	{:else if data.total}
 		<p class="empty">Nothing matches. Set a filter back to All.</p>
 	{:else}
@@ -73,15 +128,15 @@
 		</p>
 	{/if}
 {:else if data.tab === 'want' && data.wanted}
-	<Filters filters={data.filters} tab="want" />
+	<Filters filters={data.filters} tab="want" {search} bind:q {matches} />
 	{#if data.wanted.length}
-		<ul class="plain" data-testid="wanted">
+		<ul class={['plain', { long: data.wanted.length > 100 }]} data-testid="wanted">
 			{#each data.wanted as item (item.id)}
-				<li class="card">
+				<li class="card" hidden={!shown.has(item.id)}>
 					<div class="wanted">
 						{#if posters}<Poster path={item.posterPath} />{/if}
 						<div class="grow">
-							<a class="link name" href="{base}/item/{item.id}">{item.name}</a>
+							<a class="link name" href="{base}/item/{item.id}" data-testid="name">{item.name}</a>
 							<small class="muted">{subtitle(data.topic.fields, item.fields)}</small>
 						</div>
 					</div>
@@ -90,7 +145,16 @@
 							<a class="button primary" href="{base}/rank/{item.id}" aria-label="Rank {item.name}">
 								Rank it
 							</a>
-							<form method="post" action="?/unwant&tab=want" {@attach enhance()}>
+							<!-- In place: going to the action's address would drop the search and filters. -->
+							<form
+								method="post"
+								action="?/unwant&tab=want"
+								{@attach enhance(
+									() =>
+										({ update }) =>
+											update({ navigate: false })
+								)}
+							>
 								<input type="hidden" name="itemId" value={item.id} />
 								<button class="wide" aria-label="Remove {item.name}">Remove</button>
 							</form>
@@ -99,6 +163,11 @@
 				</li>
 			{/each}
 		</ul>
+	{/if}
+	{#if matches === 0}
+		{@render unfound()}
+	{:else if data.wanted.length}
+		<!-- The list says it all. -->
 	{:else if data.total}
 		<p class="empty">Nothing matches. Set a filter back to All.</p>
 	{:else}
@@ -152,12 +221,17 @@
 				<p class="empty">Nothing in common yet. Rank something from their list below.</p>
 			{/if}
 			<h2>{data.person.displayName}'s list</h2>
+			<Filters filters={[]} tab="compare" person={data.person.id} {search} bind:q {matches} />
 			<RankedList
 				entries={data.theirs}
 				fields={data.topic.fields}
 				slug={data.topic.slug}
 				{posters}
+				{shown}
 			/>
+			{#if matches === 0}
+				{@render unfound()}
+			{/if}
 		{:else}
 			<p class="empty">Pick someone to see their list next to yours.</p>
 		{/if}
