@@ -43,6 +43,13 @@
       "when": 1798682422799,
       "tag": "0005_typed_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798684570799,
+      "tag": "0006_ranked_at",
+      "breakpoints": true
     }
   ]
 }

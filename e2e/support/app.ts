@@ -1,6 +1,8 @@
 /** Each test gets its own database and its own copy of the built app on a free port. */
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
 import postgres from 'postgres';
 import { createSession } from '#lib/server/auth/session.ts';
@@ -21,9 +23,14 @@ function poster(url: string): string {
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="92" height="138"><rect width="92" height="138" fill="hsl(${hue} 45% 40%)"/><circle cx="46" cy="52" r="24" fill="hsl(${hue} 60% 70%)"/></svg>`;
 }
 
-export type App = { url: string; db: Db };
+export type App = {
+	url: string;
+	db: Db;
+	/** Asks the app to stop, as `docker stop` does, and waits for it to exit. */
+	stop(): Promise<void>;
+};
 
-async function emptyDatabase(): Promise<string> {
+export async function emptyDatabase(): Promise<string> {
 	const url = new URL(process.env.E2E_PG_URL!);
 	const sql = postgres(url.toString(), { max: 1 });
 	const name = `e_${randomUUID().replaceAll('-', '')}`;
@@ -31,6 +38,48 @@ async function emptyDatabase(): Promise<string> {
 	await sql.end();
 	url.pathname = `/${name}`;
 	return url.toString();
+}
+
+/**
+ * Starts the built app and waits until it says it is listening. An answer from /healthz would not
+ * do: the port was free when picked, but another test may have taken it since. Then ours fails to
+ * listen, and is started again on another.
+ */
+export async function startApp(env: Record<string, string>, pickPort = freePort) {
+	const signals = pathToFileURL(resolve('tests/support/signals.mjs')).href;
+	for (let attempt = 1; ; attempt++) {
+		const port = await pickPort();
+		const url = `http://127.0.0.1:${port}`;
+		const server = spawn(process.execPath, ['--import', signals, 'build'], {
+			env: { ...process.env, ...env, ORIGIN: url, HOST: '127.0.0.1', PORT: String(port) },
+			stdio: ['ignore', 'pipe', 'pipe', 'ipc']
+		});
+		// Listened for from the start: a process that has already gone says so only once.
+		const exited = new Promise<void>((done) => server.once('close', () => done()));
+		let errors = '';
+		server.stderr!.on('data', (chunk) => (errors += chunk));
+		let output = '';
+		const listening = await new Promise<boolean>((answer) => {
+			server.stdout!.on('data', (chunk) => {
+				output += chunk;
+				if (output.includes('Listening on')) answer(true);
+			});
+			void exited.then(() => answer(false));
+		});
+		if (listening) {
+			const stop = () => {
+				if (server.exitCode === null && server.signalCode === null) {
+					if (process.platform === 'win32') server.send('SIGTERM');
+					else server.kill('SIGTERM');
+				}
+				return exited;
+			};
+			return { url, stop, errors: () => errors };
+		}
+		if (attempt === 3 || !errors.includes('EADDRINUSE')) {
+			throw new Error(`the app did not start: ${errors}`);
+		}
+	}
 }
 
 export const test = base.extend<{ tmdb: FakeTmdb; app: App; user: User }>({
@@ -49,36 +98,17 @@ export const test = base.extend<{ tmdb: FakeTmdb; app: App; user: User }>({
 	},
 	app: async ({ tmdb }, use) => {
 		const databaseUrl = await emptyDatabase();
-		const port = await freePort();
-		const url = `http://127.0.0.1:${port}`;
-		const server = spawn(process.execPath, ['build'], {
-			env: {
-				...process.env,
-				DATABASE_URL: databaseUrl,
-				ORIGIN: url,
-				HOST: '127.0.0.1',
-				PORT: String(port),
-				TMDB_TEST_BASE_URL: tmdb.url
-			},
-			stdio: ['ignore', 'ignore', 'pipe']
+		const { url, stop, errors } = await startApp({
+			DATABASE_URL: databaseUrl,
+			TMDB_TEST_BASE_URL: tmdb.url
 		});
-		let errors = '';
-		server.stderr.on('data', (chunk) => (errors += chunk));
-		await expect
-			.poll(async () => (await fetch(`${url}/healthz`).catch(() => null))?.status, {
-				message: 'the app did not start',
-				timeout: 30_000
-			})
-			.toBe(200);
 		const { db, close } = createDb(databaseUrl);
 
-		await use({ url, db });
+		await use({ url, db, stop });
 
 		await close();
-		const exited = new Promise((resolve) => server.once('exit', resolve));
-		server.kill();
-		await exited;
-		expect(errors, 'the server logged errors').toBe('');
+		await stop();
+		expect(errors(), 'the server logged errors').toBe('');
 	},
 	baseURL: async ({ app }, use) => {
 		await use(app.url);

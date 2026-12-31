@@ -1,10 +1,11 @@
+import { rankedAgo, TIME_ZONE_COOKIE, timeZoneOr } from '#lib/dates.ts';
 import { fieldValue } from '#lib/format.ts';
 import type { FieldDef, Item } from '#lib/server/db/schema.ts';
 import { compare } from '#lib/server/compare.ts';
 import { getDb } from '#lib/server/db/app.ts';
 import { attempt, requireUser, text } from '#lib/server/http.ts';
 import { itemOf, topicOr404 } from '#lib/server/pages.ts';
-import { otherRankers, rankedList } from '#lib/server/rankings.ts';
+import { otherRankers, rankedList, type RankedEntry } from '#lib/server/rankings.ts';
 import { removeWant, wantList } from '#lib/server/wants.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -31,7 +32,13 @@ function filters(defs: FieldDef[], items: Item[], query: URLSearchParams) {
 const matching = (item: Item, active: { key: string; selected: string }[]) =>
 	active.every((f) => !f.selected || String(fieldValue(item.fields, f.key) ?? '') === f.selected);
 
-export const load: PageServerLoad = async ({ locals, params, url }) => {
+/** Ways to order the ranked list besides by rank. */
+const SORTS = {
+	oldest: (a: RankedEntry, b: RankedEntry) => a.rankedAt.getTime() - b.rankedAt.getTime(),
+	newest: (a: RankedEntry, b: RankedEntry) => b.rankedAt.getTime() - a.rankedAt.getTime()
+};
+
+export const load: PageServerLoad = async ({ cookies, locals, params, url }) => {
 	const user = requireUser(locals);
 	const db = getDb();
 	const topic = await topicOr404(db, params.slug);
@@ -68,12 +75,21 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		all.map((entry) => entry.item),
 		url.searchParams
 	);
+	const order = url.searchParams.get('sort');
+	const sort = order === 'oldest' || order === 'newest' ? order : '';
+	const timeZone = timeZoneOr(cookies.get(TIME_ZONE_COOKIE));
+	const now = new Date();
+	const shown = all.filter((entry) => matching(entry.item, active));
+	// Each keeps its rank number and score; only the order on screen changes.
+	if (sort) shown.sort(SORTS[sort]);
 	return {
 		topic,
 		tab,
 		filters: active,
+		sort,
+		timeZone,
 		total: all.length,
-		ranked: all.filter((entry) => matching(entry.item, active))
+		ranked: shown.map((entry) => ({ ...entry, ago: rankedAgo(entry.rankedAt, now, timeZone) }))
 	};
 };
 

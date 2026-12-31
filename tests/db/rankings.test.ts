@@ -5,7 +5,7 @@ import { createDb, type Db } from '#lib/server/db/index.ts';
 import { matchups, rankings, wants, type Item, type User } from '#lib/server/db/schema.ts';
 import { compare } from '#lib/server/compare.ts';
 import { InputError, NotFound } from '#lib/server/errors.ts';
-import { createItem, deleteItem } from '#lib/server/items.ts';
+import { createItem, deleteItem, updateItem } from '#lib/server/items.ts';
 import {
 	bucketOrder,
 	rankedList,
@@ -402,5 +402,57 @@ describe('notes and archived topics', () => {
 			updateRankingDetails(db, user.id, items[0]!.id, { note: 'x', doneOn: null })
 		).rejects.toThrow(InputError);
 		expect(await rankedList(db, user.id, topic.id)).toHaveLength(1);
+	});
+});
+
+describe('when it was ranked', () => {
+	const long = new Date('2020-01-01T00:00:00Z');
+	const mineOf = (user: User) => eq(rankings.userId, user.id);
+	/** Puts every date of this person's far back, so that any change to one shows. */
+	const age = (user: User) =>
+		db.update(rankings).set({ rankedAt: long, createdAt: long }).where(mineOf(user));
+	const dates = async (user: User, topicId: string) =>
+		Object.fromEntries(
+			(await rankedList(db, user.id, topicId)).map((e) => [e.item.name, e.rankedAt])
+		);
+	const recent = (date: Date) => Math.abs(Date.now() - date.getTime()) < 60_000;
+
+	it('is now for a new ranking, and others that move down keep theirs', async () => {
+		const { user, topic, items } = await setup('Old', 'New');
+		await rank(user, items[0]!);
+		expect(recent((await dates(user, topic.id)).Old!)).toBe(true);
+		await age(user);
+
+		await rank(user, items[1]!, 'liked', 0);
+
+		const after = await dates(user, topic.id);
+		expect(after.Old).toEqual(long);
+		expect(recent(after.New!)).toBe(true);
+	});
+
+	it('is set to now by ranking again, even with no questions to answer', async () => {
+		const { user, topic, items } = await setup('Only');
+		await rank(user, items[0]!);
+		await age(user);
+
+		await rank(user, items[0]!);
+
+		expect(recent((await dates(user, topic.id)).Only!)).toBe(true);
+		const [stored] = await db.select().from(rankings).where(mineOf(user));
+		expect(stored!.createdAt).toEqual(long);
+	});
+
+	it('is not changed by a note, a visit date or the item’s details', async () => {
+		const { user, topic, items } = await setup('Kept');
+		await rank(user, items[0]!);
+		await age(user);
+
+		await updateRankingDetails(db, user.id, items[0]!.id, {
+			note: 'Still good.',
+			doneOn: '2026-01-02'
+		});
+		await updateItem(db, items[0]!.id, { name: 'Renamed', fields: {} });
+
+		expect((await dates(user, topic.id)).Renamed).toEqual(long);
 	});
 });

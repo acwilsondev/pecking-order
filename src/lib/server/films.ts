@@ -3,7 +3,7 @@
  * lists and compare treat it like any other. Requests to TMDB are made before a transaction
  * starts, never inside one.
  */
-import { and, asc, eq, isNotNull, lt, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, lt, sql } from 'drizzle-orm';
 import { createLimiter } from './auth/rate-limit.ts';
 import { getConnection, withTmdb } from './connections.ts';
 import type { Db } from './db/index.ts';
@@ -233,10 +233,14 @@ export const UNLINKED = {
 	typedFields: null
 };
 
-/** An item's fields with what a person had typed put back. */
-const withTyped = (fields: SQL) => sql`${fields} || coalesce(${items.typedFields}, '{}'::jsonb)`;
+/**
+ * An item's fields without what TMDB supplied, and with what a person had typed put back. The
+ * right-hand sides of an update see the row as it was.
+ */
+const ownFields = () =>
+	sql`(${items.fields} - coalesce(${items.sourceFields}, '{}')) || coalesce(${items.typedFields}, '{}'::jsonb)`;
 
-/** What was typed comes back. Where nothing was, TMDB's value stays; either can be edited. */
+/** TMDB's year and director go with the film; what was typed comes back. */
 export async function unlinkItem(db: Db, itemId: string): Promise<Item> {
 	const item = await getItem(db, itemId);
 	const topic = await getTopic(db, item.topicId);
@@ -245,7 +249,7 @@ export async function unlinkItem(db: Db, itemId: string): Promise<Item> {
 		await assertStillOpen(tx, topic.id);
 		return tx
 			.update(items)
-			.set({ ...UNLINKED, fields: withTyped(sql`${items.fields}`) })
+			.set({ ...UNLINKED, fields: ownFields() })
 			.where(eq(items.id, item.id))
 			.returning();
 	});
@@ -293,11 +297,7 @@ export async function refreshFilms(
 	if (signal?.aborted) return;
 	await db
 		.update(items)
-		// Only what TMDB supplied goes. The right-hand sides see the row as it was.
-		.set({
-			...UNLINKED,
-			fields: withTyped(sql`(${items.fields} - coalesce(${items.sourceFields}, '{}'))`)
-		})
+		.set({ ...UNLINKED, fields: ownFields() })
 		.where(linkedBefore(CLEAR_AFTER_DAYS));
 }
 

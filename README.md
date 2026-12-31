@@ -7,7 +7,8 @@ times. Your list orders itself, and each item gets a score from its place in it.
 group take 7 questions at most.
 
 - **Topics** you define: restaurants, movies, books, anything, each with a few extra fields.
-- **Ranked and want-to-try lists**, filtered by those fields, with notes and dates.
+- **Ranked and want-to-try lists**, filtered by those fields, with notes and dates. Each ranking
+  says how long ago it was made, and the list sorts by that, to find old opinions worth another look.
 - **Suggestions while you type**, so nothing gets added twice. They forgive typos and accents.
 - **Films from [TMDB](#films-from-tmdb)**, if you want: pick one and its year, director and poster
   come with it.
@@ -63,8 +64,9 @@ It is off until you set it up, and each installation uses its own key.
    non-commercial purposes; read [its terms](https://www.themoviedb.org/api-terms-of-use).
 2. Under **Admin → Connections**, paste the API key or the read access token. The app checks it
    with TMDB before saving it, and never shows it again. No restart is needed.
-3. Under **Admin → Topics**, edit the topic and set **Source** to **TMDB**. It gets Year and
-   Director fields if it has none.
+3. Turn it on for a topic: **Connections** offers a button for each topic without a source, or
+   set **Source** to **TMDB** when you edit the topic under **Admin → Topics**. The topic gets Year
+   and Director fields if it has none.
 
 Films you added earlier can be linked from their page with **Find on TMDB**. Their names,
 rankings and notes stay.
@@ -76,8 +78,9 @@ rankings and notes stay.
   out of reach), it clears the film's poster and original title, and the year and director that came from
   TMDB, before six months are up. It keeps the name, rankings, notes and anything you typed.
   Where TMDB's year or director had taken the place of one you typed, yours comes back, as it does
-  if TMDB withdraws its value or you unlink the film. Where you had typed none, unlinking keeps
-  TMDB's.
+  if TMDB withdraws its value.
+- **Unlinking** a film by hand does the same: the poster and TMDB's year and director go, and what
+  you had typed comes back.
 - **Posters** load straight from TMDB's image server (`image.tmdb.org`), so the browsers of the
   people using your app contact TMDB. The app stores no copies.
 - **What is typed** into the add box of such a topic is sent to TMDB by your server, without the

@@ -15,6 +15,12 @@
 
 	const base = $derived(`/t/${data.topic.slug}`);
 	const posters = $derived(data.topic.source === 'tmdb');
+	// A topic with a source keeps its extra fields out of the way until something is added by hand.
+	const sourced = $derived(Boolean(data.topic.source));
+	// Anything typed in them, or a save that was refused, means that is what is going on.
+	let manual = $derived(
+		Boolean(form && 'message' in form) || Object.values(typed?.fields ?? {}).some(Boolean)
+	);
 	// What is in the name box; after a failed save, what was typed.
 	let name = $derived(typed?.name ?? '');
 	// Something picked from the suggestions that still needs "rank it" or "save for later".
@@ -74,6 +80,7 @@
 
 	/** Puts the suggestions away and moves on to the rest of the form. */
 	async function byHand() {
+		manual = true;
 		search('');
 		await tick();
 		addForm?.querySelector<HTMLElement>('input[name^="field."], button.primary')?.focus();
@@ -240,17 +247,26 @@
 					<button type="button" class="quiet" onclick={byHand}>Add “{name.trim()}” by hand</button>
 				</section>
 			{/if}
-			{#each data.topic.fields as field (field.key)}
-				<label>
-					{field.label}
-					<input
-						name="field.{field.key}"
-						autocomplete="off"
-						inputmode={field.type === 'number' ? 'decimal' : 'text'}
-						value={typed ? (fieldValue(typed.fields, field.key) ?? '') : ''}
-					/>
-				</label>
-			{/each}
+			{#if sourced && !manual && !showing}
+				<button type="button" class="quiet needs-script" onclick={byHand}>
+					Add details by hand
+				</button>
+			{/if}
+			{#if data.topic.fields.length}
+				<div class={['stack', { tucked: sourced && !manual }]}>
+					{#each data.topic.fields as field (field.key)}
+						<label>
+							{field.label}
+							<input
+								name="field.{field.key}"
+								autocomplete="off"
+								inputmode={field.type === 'number' ? 'decimal' : 'text'}
+								value={typed ? (fieldValue(typed.fields, field.key) ?? '') : ''}
+							/>
+						</label>
+					{/each}
+				</div>
+			{/if}
 		{/if}
 		<div class="row">
 			<button class="primary" name="intent" value="rank" disabled={sending} {@attach focusIfChosen}>
@@ -265,6 +281,19 @@
 {/if}
 
 <style>
+	/* Only where scripts run: without them there is no way to ask for the fields. */
+	@media (scripting: enabled) {
+		.tucked {
+			display: none;
+		}
+	}
+
+	@media (scripting: none) {
+		.needs-script {
+			display: none;
+		}
+	}
+
 	.suggestions {
 		display: flex;
 		flex-direction: column;

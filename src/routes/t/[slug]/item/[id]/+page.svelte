@@ -3,6 +3,7 @@
 	import DetailsFields from '#lib/components/DetailsFields.svelte';
 	import Message from '#lib/components/Message.svelte';
 	import Poster from '#lib/components/Poster.svelte';
+	import TimeZone from '#lib/components/TimeZone.svelte';
 	import { fieldValue, formatScore, fromTmdb, subtitle } from '#lib/format.ts';
 	import type { Film } from '#lib/server/tmdb.ts';
 
@@ -42,14 +43,18 @@
 <Message {form} />
 
 {#if data.mine}
+	<TimeZone used={data.timeZone} />
 	<div class="card">
 		<strong>#{data.mine.rank} of {data.mine.total} on your list</strong>
 		{#if data.mine.score !== null}
 			<span class="score">{formatScore(data.mine.score)}</span>
 		{/if}
+		<span class="note muted">Last ranked {data.mine.lastRanked}</span>
 		{#if !open}
 			{#if data.mine.note}<span class="note">{data.mine.note}</span>{/if}
-			{#if data.mine.doneOn}<span class="note muted">{data.mine.doneOn}</span>{/if}
+			{#if data.mine.doneOn}<span class="note muted">
+					{data.topic.doneLabel}: {data.mine.doneOn}
+				</span>{/if}
 		{/if}
 	</div>
 	{#if open}
@@ -171,8 +176,8 @@
 			<details>
 				<summary>Unlink from TMDB</summary>
 				<p class="muted">
-					The poster goes. A year or director you had typed comes back; where you had typed none,
-					TMDB’s stays. You can change them again.
+					The poster goes, and so do the year and director that came from TMDB. Any you had typed
+					come back.
 				</p>
 				<form method="post" action="?/unlink" class="stack" {@attach enhance()}>
 					<button>Yes, unlink it</button>

@@ -32,7 +32,8 @@ async function snapshot(sql: postgres.Sql) {
 			created_at from topics order by slug`,
 		items: await sql`select id, topic_id, name, name_key, fields, created_by, created_at
 			from items order by name`,
-		rankings: await sql`select * from rankings`,
+		rankings: await sql`select id, user_id, topic_id, item_id, bucket, position, note, done_on,
+			created_at, updated_at from rankings`,
 		wants: await sql`select * from wants`
 	};
 }
@@ -97,6 +98,79 @@ describe('upgrading a database from the first release', () => {
 			expect(await sql`select 1 from pg_extension where extname = 'pg_trgm'`).toHaveLength(1);
 			// The planner never chose a trigram index over the topic's own, so there is none.
 			expect(await sql`select 1 from pg_indexes where indexdef like '%gin_trgm_ops%'`).toEqual([]);
+		} finally {
+			await sql.end();
+		}
+	});
+});
+
+describe('upgrading a database that has rankings without a ranking date', () => {
+	const day = (n: number) => new Date(Date.UTC(2025, 0, n));
+
+	/** The schema before the column, the first six migrations, with some rows in it. */
+	async function earlier(): Promise<{ url: string; sql: postgres.Sql }> {
+		const url = await emptyDatabase();
+		await migrateFirst(url, 6);
+		const sql = postgres(url, { max: 1, onnotice: () => {} });
+		await fill(sql);
+		return { url, sql };
+	}
+
+	it('takes it from the newest matchup that placed the item, else from the first time', async () => {
+		const { url, sql } = await earlier();
+		try {
+			const [alex] = await sql`select id from users`;
+			const [movies] = await sql`select id from topics where slug = 'movies'`;
+			const ids: Record<string, string> = {};
+			for (const [i, name] of ['Placed', 'Removed and added'].entries()) {
+				const [item] = await sql`insert into items (topic_id, name, name_key, created_by)
+					values (${movies!.id}, ${name}, ${name}, ${alex!.id}) returning id`;
+				ids[name] = item!.id;
+				await sql`insert into rankings (user_id, topic_id, item_id, bucket, position, created_at)
+					values (${alex!.id}, ${movies!.id}, ${item!.id}, 'liked', ${i + 1}, ${day(10)})`;
+			}
+			const [first] = await sql`select id from items where name = 'Dune'`;
+			await sql`update rankings set created_at = ${day(1)} where item_id = ${first!.id}`;
+			const matchup = (item: string, opponent: string, at: Date) =>
+				sql`insert into matchups (user_id, item_id, opponent_id, result, created_at)
+					values (${alex!.id}, ${item}, ${opponent}, 'new', ${at})`;
+			await matchup(ids.Placed!, first!.id, day(20));
+			await matchup(ids.Placed!, first!.id, day(30));
+			// From before it was removed and added again. Being the opponent is not being placed.
+			await matchup(ids['Removed and added']!, ids.Placed!, day(5));
+			const rows = () => sql`select id, position, note, done_on, created_at, updated_at
+				from rankings order by position`;
+			const kept = await rows();
+
+			await runMigrations(url);
+
+			expect(await rows()).toEqual(kept);
+			const dated = await sql`select i.name, r.ranked_at from rankings r
+				join items i on i.id = r.item_id order by r.position`;
+			expect(dated.map((r) => [r.name, r.ranked_at])).toEqual([
+				['Dune', day(1)],
+				['Placed', day(30)],
+				['Removed and added', day(10)]
+			]);
+		} finally {
+			await sql.end();
+		}
+	});
+
+	it('lets the previous image keep saving rankings', async () => {
+		const { url, sql } = await earlier();
+		try {
+			await runMigrations(url);
+			const [ids] = await sql`select user_id, topic_id from rankings`;
+			const [item] = await sql`select id from items where name = 'Café Society'`;
+
+			// As the previous image writes a ranking: it knows nothing of the column.
+			const [saved] = await sql`insert into rankings
+				(user_id, topic_id, item_id, bucket, position, note, done_on)
+				values (${ids!.user_id}, ${ids!.topic_id}, ${item!.id}, 'liked', 1, '', null)
+				returning ranked_at`;
+
+			expect(Math.abs(Date.now() - saved!.ranked_at.getTime())).toBeLessThan(60_000);
 		} finally {
 			await sql.end();
 		}

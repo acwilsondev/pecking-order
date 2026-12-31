@@ -140,6 +140,13 @@ export async function saveTopic(db: Db, input: TopicInput, id?: string): Promise
 	return created!;
 }
 
+/** Turns TMDB on for a topic as it stands, with the same checks as saving it from its form. */
+export async function useTmdb(db: Db, id: string): Promise<Topic> {
+	const topic = await getTopic(db, id);
+	assertOpen(topic);
+	return saveTopic(db, { ...topic, source: 'tmdb' }, topic.id);
+}
+
 export async function setTopicArchived(db: Db, id: string, archived: boolean): Promise<void> {
 	await getTopic(db, id);
 	await db.update(topics).set({ archived }).where(eq(topics.id, id));

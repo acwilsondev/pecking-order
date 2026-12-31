@@ -80,10 +80,14 @@ test('add a film from TMDB, rank it, and see its poster', async ({ page, app, us
 	await expectPhoneFriendly(page);
 	await shot(page, '26-item-linked');
 	await page.getByText('Unlink from TMDB').click();
+	await expectPhoneFriendly(page);
+	await shot(page, '26b-unlink');
 	await page.getByRole('button', { name: 'Yes, unlink it' }).click();
 	await expect(page.getByRole('status')).toContainText('Unlinked');
 	await expect(page.getByLabel('Year')).toBeEnabled();
-	await expect(page.getByLabel('Year')).toHaveValue('1984');
+	// TMDB's year and director went with the film.
+	await expect(page.getByLabel('Year')).toHaveValue('');
+	await expect(page.getByLabel('Director')).toHaveValue('');
 });
 
 test('add by hand while TMDB is down', async ({ page, app, user, tmdb }) => {
