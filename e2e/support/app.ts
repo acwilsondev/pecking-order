@@ -95,7 +95,9 @@ export const test = base.extend<{ tmdb: FakeTmdb; app: App; user: User }>({
 
 		await use({ url, db, stop });
 
+		console.log(`STRESS teardown begins ${port}`);
 		await close();
+		console.log(`STRESS test database closed ${port}`);
 		const began = Date.now();
 		const stopped = stop();
 		const slow = await Promise.race([
@@ -115,10 +117,16 @@ export const test = base.extend<{ tmdb: FakeTmdb; app: App; user: User }>({
 					(h: { is_active: boolean }) => h.is_active
 				)
 			);
+			const said = `STRESS-SLOW port ${port} ${Date.now() - began} ms\nstderr: ${errors}\n${sockets}\n${JSON.stringify(handles)}`;
+			console.log(said);
+			const gone = await Promise.race([
+				stopped.then(() => true),
+				new Promise<boolean>((r) => setTimeout(() => r(false), 20_000).unref())
+			]);
+			console.log(`STRESS exited by itself: ${gone}`);
+			if (!gone) server.kill('SIGKILL');
 			await stopped;
-			throw new Error(
-				`STRESS-SLOW ${Date.now() - began} ms\n${sockets}\n${JSON.stringify(handles)}`
-			);
+			throw new Error(said);
 		}
 		expect(errors, 'the server logged errors').toBe('');
 	},

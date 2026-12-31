@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [one-test, whole-suite, whole-suite-2]
+        run: [whole-1, whole-2, whole-3, whole-4, whole-5, whole-6]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -26,7 +26,9 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run build
-      - if: matrix.run == 'one-test'
-        run: npx playwright test review.spec -g "deleted mid-matchup" --repeat-each=600 --timeout=60000 --reporter=dot
-      - if: matrix.run != 'one-test'
-        run: npx playwright test --repeat-each=12 --timeout=60000 --reporter=dot
+      - run: npx playwright test --repeat-each=12 --timeout=60000 --reporter=line
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: results-${{ matrix.run }}
+          path: test-results
