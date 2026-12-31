@@ -65,10 +65,14 @@ test('edits a note, re-ranks and removes', async ({ page, app, user }) => {
 
 	await page.getByLabel('Note').fill('Better at lunch.');
 	await page.getByLabel('Date').fill('2026-02-03');
-	await page.getByRole('button', { name: 'Save note' }).click();
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.getByRole('status')).toContainText('Saved');
 	await page.reload();
 	await expect(page.getByLabel('Note')).toHaveValue('Better at lunch.');
+	await expect(page.getByLabel('Date')).toHaveValue('2026-02-03');
+	// Both Save buttons read apart, though one shows only "Save".
+	await page.getByText('Edit details').click();
+	await expect(page.getByRole('button', { name: /^Save/ })).toHaveText(['Save', 'Save details']);
 	await expectPhoneFriendly(page);
 	await shot(page, '13-item');
 

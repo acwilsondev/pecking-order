@@ -67,7 +67,7 @@
 		<div class="stack section">
 			<form method="post" action="?/note" class="stack" {@attach keep()}>
 				<DetailsFields note={data.mine.note} doneOn={data.mine.doneOn} />
-				<button>Save note</button>
+				<button>Save</button>
 			</form>
 			<a class="button primary" href="{base}/rank/{data.item.id}">Re-rank</a>
 			<details>

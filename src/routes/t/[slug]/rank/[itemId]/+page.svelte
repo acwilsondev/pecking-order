@@ -159,7 +159,7 @@
 		)}
 	>
 		<DetailsFields note={placed.note} doneOn={placed.doneOn} />
-		<button>Save note</button>
+		<button>Save</button>
 	</form>
 	<div class="stack after">
 		<a class="button primary" href="/t/{data.topic.slug}">Back to {data.topic.name}</a>
