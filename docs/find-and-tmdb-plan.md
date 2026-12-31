@@ -39,11 +39,11 @@
 ---
 
 ### Task 1: Suggestions from the app
-- [ ] Migration for `pg_trgm` and the index. Test it on a database that has the two existing migrations and data in it.
-- [ ] `suggestItems(db, userId, topicId, query): Promise<Suggestion[]>`, at most 8, best first: prefix, then contains, then similar. Each has id, name, subtitle, posterPath, and `mine`: `{ kind: 'ranked', rank } | { kind: 'want' } | null`.
-- [ ] Tests: "joes piza" finds "Joe's Pizza"; accents, apostrophes, `%`, `_`, `\`, emoji and one-letter queries; nothing from other topics; unrelated words find nothing.
-- [ ] `GET /t/[slug]/suggest?q=`: 401 without a session (not a redirect to HTML), 404 for a wrong topic, `q` cut to 200 characters.
-- [ ] Add screen: suggestions from 2 characters, after a 250 ms pause, and older answers never replace newer ones. Works by keyboard and screen reader. A ranked suggestion opens the item; any other goes to rank or save for later. "Add … by hand" is always offered.
+- [x] Migration for `pg_trgm` and the index. Test it on a database that has the two existing migrations and data in it.
+- [x] `suggestItems(db, userId, topicId, query): Promise<Suggestion[]>`, at most 8, best first: prefix, then contains, then similar. Each has id, name, subtitle, posterPath, and `mine`: `{ kind: 'ranked', rank } | { kind: 'want' } | null`.
+- [x] Tests: "joes piza" finds "Joe's Pizza"; accents, apostrophes, `%`, `_`, `\`, emoji and one-letter queries; nothing from other topics; unrelated words find nothing.
+- [x] `GET /t/[slug]/suggest?q=`: 401 without a session (not a redirect to HTML), 404 for a wrong topic, `q` cut to 200 characters.
+- [x] Add screen: suggestions from 2 characters, after a 250 ms pause, and older answers never replace newer ones. Works by keyboard and screen reader. A ranked suggestion opens the item; any other goes to rank or save for later. "Add … by hand" is always offered.
 
 ### Task 2: Admin → Connections
 - [ ] `getConnection` returns `{ status, lastFour, checkedAt }` and never the key. A separate server-only function returns the key to `tmdb.ts`.

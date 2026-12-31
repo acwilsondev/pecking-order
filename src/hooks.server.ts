@@ -1,4 +1,4 @@
-import { error, redirect } from '@sveltejs/kit';
+import { error, json, redirect } from '@sveltejs/kit';
 import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import { clearSessionCookie, SESSION_COOKIE, setSessionCookie } from '#lib/server/auth/cookie.ts';
 import { validateSession } from '#lib/server/auth/session.ts';
@@ -22,6 +22,8 @@ export const handleError: HandleServerError = ({ kind, error: thrown, event }) =
 };
 
 const PUBLIC = /^\/(login|setup|healthz|auth\/.*)\/?$/;
+// Asked by a script, which needs a status rather than the sign-in page.
+const ASKED_BY_SCRIPT = /^\/t\/[^/]+\/suggest(\/|$)/;
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const { pathname } = event.url;
@@ -35,6 +37,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (token && user) setSessionCookie(event.cookies, token);
 	else if (token) clearSessionCookie(event.cookies);
 
+	if (!user && ASKED_BY_SCRIPT.test(pathname)) {
+		return json({ message: 'Sign in first.' }, { status: 401 });
+	}
 	if (!user && !PUBLIC.test(pathname)) redirect(303, '/login');
 	if (/^\/admin(\/|$)/.test(pathname) && !user?.isAdmin) error(403, 'Only an admin can see this.');
 

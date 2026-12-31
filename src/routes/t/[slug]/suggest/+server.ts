@@ -1,0 +1,13 @@
+import { error, json } from '@sveltejs/kit';
+import { getDb } from '#lib/server/db/app.ts';
+import { topicOr404 } from '#lib/server/pages.ts';
+import { suggestItems } from '#lib/server/suggest.ts';
+import type { RequestHandler } from './$types';
+
+export const GET: RequestHandler = async ({ locals, params, url }) => {
+	if (!locals.user) error(401, 'Sign in first.');
+	const topic = await topicOr404(getDb(), params.slug);
+	// Characters, not UTF-16 units, so an emoji is never cut in half.
+	const query = [...(url.searchParams.get('q') ?? '')].slice(0, 200).join('');
+	return json({ results: await suggestItems(getDb(), locals.user.id, topic.id, query) });
+};

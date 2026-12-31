@@ -1,0 +1,85 @@
+import { items, rankings, wants } from '#lib/server/db/schema.ts';
+import { expect, expectPhoneFriendly, shot, signInAs, test } from './support/app';
+import { person, seedItem, seedRank } from './support/seed';
+import { feel, question } from './support/flow';
+
+test('typing finds what is already there, on your list or not', async ({ page, app, user }) => {
+	const other = await person(app.db, 'robin', 'Robin');
+	const mine = await seedItem(app.db, user, 'Joe’s Pizza', { city: 'Springfield' });
+	await seedRank(app.db, user, mine);
+	await seedItem(app.db, other, 'Pizza Palace', { cuisine: 'Pizza' });
+
+	await page.goto('/t/restaurants/add');
+	const name = page.getByLabel('Name');
+	await name.pressSequentially('pizz');
+	const suggestions = page.getByRole('region', { name: 'Suggestions' });
+	await expect(suggestions.getByRole('listitem')).toHaveCount(2);
+	await expect(suggestions.getByRole('link', { name: /Joe’s Pizza.*Your #1/ })).toBeVisible();
+	await expect(page.getByRole('status')).toHaveText('2 suggestions.');
+	await expectPhoneFriendly(page);
+	await shot(page, '10-suggestions');
+
+	// Something not on the list yet: rank it or keep it for later.
+	await suggestions.getByRole('button', { name: /Pizza Palace/ }).click();
+	await expect(page.getByTestId('chosen')).toContainText('Pizza Palace');
+	await expect(page.getByLabel('Name')).toHaveCount(0);
+	await expectPhoneFriendly(page);
+	await shot(page, '11-chosen');
+	await page.getByRole('button', { name: 'Choose something else' }).click();
+	await expect(name).toHaveValue('pizz');
+
+	await suggestions.getByRole('button', { name: /Pizza Palace/ }).click();
+	await page.getByRole('button', { name: 'Want to try' }).click();
+	await expect(page).toHaveURL(/tab=want/);
+	expect(await app.db.select().from(wants)).toHaveLength(1);
+	expect(await app.db.select().from(items)).toHaveLength(2);
+
+	await page.goto('/t/restaurants/add');
+	await name.pressSequentially('joes piza');
+	await suggestions.getByRole('link', { name: /Joe’s Pizza/ }).click();
+	await expect(page).toHaveURL(new RegExp(`/item/${mine.id}$`));
+});
+
+test('suggestions work by keyboard, and adding by hand stays on offer', async ({
+	page,
+	app,
+	user
+}) => {
+	await seedItem(app.db, user, 'Noodle Bar');
+	await page.goto('/t/restaurants/add');
+	const name = page.getByLabel('Name');
+	await name.focus();
+	await page.keyboard.type('noodle');
+	const suggestion = page.getByRole('button', { name: /Noodle Bar/ });
+	await expect(suggestion).toBeVisible();
+	await page.keyboard.press('Tab');
+	await expect(suggestion).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('button', { name: 'Rank it' })).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(question(page, 'How was it?')).toBeVisible();
+	await feel(page, 'Liked it');
+	await expect(page.getByTestId('placed')).toBeVisible();
+	expect(await app.db.select().from(rankings)).toHaveLength(1);
+
+	await page.goto('/t/restaurants/add');
+	await name.pressSequentially('Noodle Nook');
+	await page.getByRole('button', { name: 'Add “Noodle Nook” by hand' }).click();
+	await expect(page.getByRole('region', { name: 'Suggestions' })).toHaveCount(0);
+	await expect(page.getByLabel('City')).toBeFocused();
+	await page.getByRole('button', { name: 'Rank it' }).click();
+	await expect(question(page, 'How was it?')).toBeVisible();
+	expect(await app.db.select().from(items)).toHaveLength(2);
+});
+
+test('adding by hand works with JavaScript off', async ({ browser, app, user }) => {
+	const context = await browser.newContext({ javaScriptEnabled: false, baseURL: app.url });
+	await signInAs(context, app, user);
+	const page = await context.newPage();
+	await page.goto('/t/restaurants/add');
+	await page.getByLabel('Name').fill('Plain Diner');
+	await page.getByRole('button', { name: 'Want to try' }).click();
+	await expect(page).toHaveURL(/tab=want/);
+	expect(await app.db.select().from(items)).toHaveLength(1);
+	await context.close();
+});

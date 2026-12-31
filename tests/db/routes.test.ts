@@ -10,6 +10,9 @@ import { testDb } from '../support/pg';
 
 const PUBLIC = /^\/(login|setup|healthz|auth\/.+)$/;
 
+// Asked by a script: a 401 instead of the sign-in page.
+const SCRIPTED = /^\/t\/x\/suggest(\/|$)/;
+
 const routes = [
 	...new Set(
 		globSync('**/+{page.svelte,page.server.ts,server.ts}', { cwd: 'src/routes' }).map((file) => {
@@ -59,6 +62,7 @@ describe('routes', () => {
 	it.each(routes)('%s needs a session unless it is public', async (path) => {
 		const result = await request(path);
 		if (PUBLIC.test(path)) expect(result.status).toBe(200);
+		else if (SCRIPTED.test(path)) expect((result.data as Response).status).toBe(401);
 		else expect(result).toMatchObject({ status: 303, location: '/login' });
 	});
 
