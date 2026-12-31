@@ -1,9 +1,9 @@
 /** Keys for outside services, set under Admin. A key never goes back to a browser. */
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import type { Db } from './db/index.ts';
 import { connections } from './db/schema.ts';
 import { InputError } from './errors.ts';
-import { createTmdb, TmdbError } from './tmdb.ts';
+import { createTmdb, TmdbError, type Tmdb, type TmdbProblem } from './tmdb.ts';
 
 const TMDB = 'tmdb';
 
@@ -48,6 +48,41 @@ export async function saveApiKey(db: Db, typed: string): Promise<void> {
 		.insert(connections)
 		.values({ provider: TMDB, ...values })
 		.onConflictDoUpdate({ target: connections.provider, set: values });
+}
+
+/** What an answer from TMDB says about the connection; some failures say nothing. */
+const STATUS_AFTER: Partial<Record<TmdbProblem, ConnectionStatus>> = {
+	refused: 'refused',
+	unavailable: 'unreachable'
+};
+
+/**
+ * Runs `use` with a client for the saved key, and notes on the connection how it went.
+ * Null when there is no key.
+ */
+export async function withTmdb<T>(
+	db: Db,
+	use: (tmdb: Tmdb) => Promise<T>,
+	{ signal }: { signal?: AbortSignal } = {}
+): Promise<T | null> {
+	const key = await getApiKey(db);
+	if (!key) return null;
+	// Only while the key is still the one that was used.
+	const note = (status: ConnectionStatus) =>
+		db
+			.update(connections)
+			.set({ status, checkedAt: new Date() })
+			.where(and(isTmdb, eq(connections.apiKey, key), ne(connections.status, status)));
+	try {
+		const result = await use(createTmdb({ key, signal }));
+		await note('ok');
+		return result;
+	} catch (error) {
+		const status = error instanceof TmdbError ? STATUS_AFTER[error.problem] : undefined;
+		// Giving up because the app is stopping says nothing about TMDB.
+		if (status && !signal?.aborted) await note(status);
+		throw error;
+	}
 }
 
 export async function removeApiKey(db: Db): Promise<void> {

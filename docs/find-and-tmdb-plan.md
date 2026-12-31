@@ -53,11 +53,11 @@
 - [x] Tests: non-admins get 403 on load and every action; page data, HTML and captured logs never contain the key.
 
 ### Task 3: TMDB client
-- [ ] `createTmdb({ baseUrl, key, fetch })` with `check()`, `search(query)`, `film(id)`. Typed errors: refused, busy (429, honouring Retry-After), unavailable, not found. 5-second timeout. Check endpoints and fields against the current docs at developer.themoviedb.org.
-- [ ] English titles, no adult results, up to 8 results with title, original title when different, year and poster path. Film adds the directors, joined by commas.
-- [ ] Validate everything received with zod. A poster path must be a plain TMDB file name, or it is dropped. Missing date, director or poster is normal.
-- [ ] A fake TMDB in `tests/support/`, also used by browser tests through an internal base-URL override that is commented as test-only.
-- [ ] A refused key during use sets the connection status to `refused`.
+- [x] `createTmdb({ baseUrl, key, fetch })` with `check()`, `search(query)`, `film(id)`. Typed errors: refused, busy (429, honouring Retry-After), unavailable, not found. 5-second timeout. Check endpoints and fields against the current docs at developer.themoviedb.org.
+- [x] English titles, no adult results, up to 8 results with title, original title when different, year and poster path. Film adds the directors, joined by commas.
+- [x] Validate everything received with zod. A poster path must be a plain TMDB file name, or it is dropped. Missing date, director or poster is normal.
+- [x] A fake TMDB in `tests/support/`, also used by browser tests through an internal base-URL override that is commented as test-only.
+- [x] A refused key during use sets the connection status to `refused`.
 
 ### Task 4: Adding and linking films
 - [ ] `GET /t/[slug]/suggest/tmdb?q=`: only for topics with the source; leaves out films already in the topic; returns `{ results, problem }`. At most 40 searches per person per 10 seconds.
