@@ -9,6 +9,7 @@ import type { Db } from '#lib/server/db/index.ts';
 import { updateRankingDetails } from '#lib/server/rankings.ts';
 import { expect, test } from './support/app';
 import { seedItem, seedRank } from './support/seed';
+import { answerAll, feel, question } from './support/flow';
 
 async function ranked(db: Db, user: User, name: string, city: string): Promise<Item> {
 	const item = await seedItem(db, user, name, { city });
@@ -82,3 +83,138 @@ for (const [route, back] of [
 		expect([item!.name, item!.fields]).toEqual(['Alpha', { city: 'Springfield' }]);
 	});
 }
+
+const slow = (page: Page, ms: number) =>
+	page.route('**/__data.json*', async (request) => {
+		await new Promise((done) => setTimeout(done, ms));
+		await request.continue();
+	});
+
+const noteOf = async (db: Db, itemId: string) =>
+	(await db.select().from(rankings).where(eq(rankings.itemId, itemId)))[0]!.note;
+
+/** Ranks the item again from its page, leaving the result screen with its note and date. */
+async function rankAgain(page: Page, name: string) {
+	await page.getByRole('link', { name: new RegExp(name) }).click();
+	await page.getByRole('link', { name: 'Re-rank' }).click();
+	await feel(page, 'Liked it');
+	await answerAll(page, name, ['Alpha', 'Beta']);
+}
+
+/** Whatever is now on screen for Alpha, finishing it and saving must store Alpha's own note. */
+async function saveOnAlpha(page: Page, db: Db, alpha: Item) {
+	await expect(page).toHaveURL(new RegExp(`/rank/${alpha.id}`));
+	await expect(question(page, 'How was it?')).toBeVisible();
+	await expect(page.getByText('Alpha', { exact: true })).toBeVisible();
+	await feel(page, 'Liked it');
+	await answerAll(page, 'Alpha', ['Alpha', 'Beta']);
+	await expect(page.getByLabel('Note')).toHaveValue('note of Alpha');
+	await expect(page.getByLabel('Date')).toHaveValue('2025-01-01');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByRole('status')).toHaveText('Saved.');
+	expect(await noteOf(db, alpha.id)).toBe('note of Alpha');
+}
+
+test('a rank screen starts over for another item, jumping back in history', async ({
+	page,
+	app,
+	user
+}) => {
+	const alpha = await ranked(app.db, user, 'Alpha', 'Springfield');
+	await ranked(app.db, user, 'Beta', 'Shelbyville');
+	await page.goto('/t/restaurants');
+	await rankAgain(page, 'Alpha');
+	await page.getByRole('link', { name: 'Back to Restaurants' }).click();
+	await rankAgain(page, 'Beta');
+	await page.getByLabel('Note').fill('words about Beta');
+	await page.getByLabel('Date').fill('2026-02-02');
+
+	await page.evaluate(() => history.go(-3));
+
+	await saveOnAlpha(page, app.db, alpha);
+});
+
+test('a rank screen starts over for another item, going back twice', async ({
+	page,
+	app,
+	user
+}) => {
+	const alpha = await ranked(app.db, user, 'Alpha', 'Springfield');
+	await page.goto('/t/restaurants');
+	await page.getByRole('link', { name: /Alpha/ }).click();
+	await page.getByRole('link', { name: 'Re-rank' }).click();
+	await feel(page, 'Liked it');
+	await expect(page.getByTestId('placed')).toBeVisible();
+	await page.getByRole('link', { name: 'Add another' }).click();
+	await page.getByLabel('Name').fill('Beta');
+	await page.getByRole('button', { name: 'Rank it' }).click();
+	await feel(page, 'Liked it');
+	await answerAll(page, 'Beta', ['Alpha', 'Beta']);
+	await page.getByLabel('Note').fill('words about Beta');
+	await slow(page, 600);
+
+	await page.goBack({ waitUntil: 'commit' });
+	await page.goBack({ waitUntil: 'commit' });
+
+	await saveOnAlpha(page, app.db, alpha);
+});
+
+// Going back changes the address at once and the page only when its data is here. A form still on
+// screen would send to the address: another item's.
+for (const [screen, open] of [
+	[
+		'an item page',
+		async (page: Page, name: string) => {
+			await page.getByRole('link', { name: new RegExp(name) }).click();
+			await expect(heading(page, name)).toBeVisible();
+		}
+	],
+	['a rank screen', rankAgain]
+] as const) {
+	test(`a Save tapped while ${screen} is being left stores nothing on the other item`, async ({
+		page,
+		app,
+		user
+	}) => {
+		const alpha = await ranked(app.db, user, 'Alpha', 'Springfield');
+		await ranked(app.db, user, 'Beta', 'Shelbyville');
+		await page.goto('/t/restaurants');
+		await open(page, 'Alpha');
+		await page
+			.getByRole('link', {
+				name: screen === 'a rank screen' ? 'Back to Restaurants' : '← Restaurants'
+			})
+			.click();
+		await open(page, 'Beta');
+		await page.getByLabel('Note').fill('words about Beta');
+		const save = await page.getByRole('button', { name: 'Save', exact: true }).boundingBox();
+		await slow(page, 1500);
+
+		await page.evaluate((steps) => history.go(steps), screen === 'a rank screen' ? -3 : -2);
+		await expect(page).toHaveURL(new RegExp(alpha.id), { timeout: 1000 });
+		await page.mouse.click(save!.x + save!.width / 2, save!.y + save!.height / 2);
+		await page.waitForTimeout(2500);
+
+		expect(await noteOf(app.db, alpha.id)).toBe('note of Alpha');
+	});
+}
+
+test('what was typed or picked for one topic is not carried to another’s add screen', async ({
+	page,
+	user
+}) => {
+	expect(user).toBeTruthy();
+	await page.goto('/t/movies');
+	await page.getByRole('link', { name: 'Add', exact: true }).click();
+	await expect(heading(page, 'Add to Movies')).toBeVisible();
+	await page.getByRole('link', { name: 'Pecking Order' }).click();
+	await page.getByRole('link', { name: /Restaurants/ }).click();
+	await page.getByRole('link', { name: 'Add', exact: true }).click();
+	await page.getByLabel('Name').fill('Corner Diner');
+	await page.getByLabel('City').fill('Springfield');
+
+	await page.evaluate(() => history.go(-3));
+
+	await expect(heading(page, 'Add to Movies')).toBeVisible();
+	await expect(page.getByLabel('Name')).toHaveValue('');
+});
