@@ -1,6 +1,6 @@
 /**
- * Dates as the person reads them. Both are worked out on the server, in the time zone the browser
- * has said it is in, so the server's page and the browser's never disagree.
+ * Dates as the person reads them. The server works them out in the time zone the browser has said
+ * it is in. Until it has, they are in UTC, and the browser writes them again in its own.
  */
 
 /** The cookie the browser names its time zone in. */

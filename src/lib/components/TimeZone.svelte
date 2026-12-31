@@ -1,16 +1,19 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { refreshAll } from '$app/navigation';
 	import { TIME_ZONE_COOKIE } from '#lib/dates.ts';
 
-	/** The time zone the server worked this page's dates out in. */
-	let { used }: { used: string } = $props();
+	/**
+	 * `used` is the time zone the server worked this page's dates out in. When the browser is in
+	 * another, `differs` hands it over, and the page writes its dates again itself. Nothing is
+	 * fetched or reloaded, so nothing being typed is lost, and it works with the cookie blocked.
+	 */
+	let { used, differs }: { used: string; differs: (zone: string) => void } = $props();
 
-	// Told once; the server then writes the dates again, and has it from the start next time.
 	onMount(() => {
 		const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		if (!zone || zone === used) return;
+		// So that the server has it from the start next time.
 		document.cookie = `${TIME_ZONE_COOKIE}=${zone}; path=/; max-age=31536000; samesite=lax`;
-		void refreshAll();
+		differs(zone);
 	});
 </script>

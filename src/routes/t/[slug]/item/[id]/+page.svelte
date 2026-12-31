@@ -4,11 +4,17 @@
 	import Message from '#lib/components/Message.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import TimeZone from '#lib/components/TimeZone.svelte';
+	import { fullDate } from '#lib/dates.ts';
 	import { fieldValue, formatScore, fromTmdb, subtitle } from '#lib/format.ts';
 	import type { Film } from '#lib/server/tmdb.ts';
 
 	let { data, form } = $props();
 
+	// The browser's own zone, when the server did not know it.
+	let zone = $state('');
+	const lastRanked = $derived(
+		zone && data.mine ? fullDate(data.mine.rankedAt, zone) : data.mine?.lastRanked
+	);
 	const base = $derived(`/t/${data.topic.slug}`);
 	const open = $derived(!data.topic.archived);
 	const fields = $derived(subtitle(data.topic.fields, data.item.fields));
@@ -43,13 +49,13 @@
 <Message {form} />
 
 {#if data.mine}
-	<TimeZone used={data.timeZone} />
+	<TimeZone used={data.timeZone} differs={(own) => (zone = own)} />
 	<div class="card">
 		<strong>#{data.mine.rank} of {data.mine.total} on your list</strong>
 		{#if data.mine.score !== null}
 			<span class="score">{formatScore(data.mine.score)}</span>
 		{/if}
-		<span class="note muted">Last ranked {data.mine.lastRanked}</span>
+		<span class="note muted">Last ranked {lastRanked}</span>
 		{#if !open}
 			{#if data.mine.note}<span class="note">{data.mine.note}</span>{/if}
 			{#if data.mine.doneOn}<span class="note muted">
@@ -109,7 +115,7 @@
 			<form method="post" action="?/edit" class="stack" {@attach keep()}>
 				<label>
 					Name
-					<input name="name" autocomplete="off" required value={data.item.name} />
+					<input name="name" autocomplete="off" required defaultValue={data.item.name} />
 				</label>
 				{#each data.topic.fields as field (field.key)}
 					<label>
@@ -118,7 +124,7 @@
 							name="field.{field.key}"
 							autocomplete="off"
 							inputmode={field.type === 'number' ? 'decimal' : 'text'}
-							value={fieldValue(data.item.fields, field.key) ?? ''}
+							defaultValue={String(fieldValue(data.item.fields, field.key) ?? '')}
 							disabled={supplied.includes(field.key)}
 						/>
 					</label>
@@ -140,7 +146,7 @@
 							autocomplete="off"
 							required
 							maxlength="400"
-							value={search?.query ?? data.item.name}
+							defaultValue={search?.query ?? data.item.name}
 						/>
 					</label>
 					<button>Search</button>
