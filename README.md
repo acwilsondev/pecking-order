@@ -78,8 +78,9 @@ rankings and notes stay.
   out of reach), it clears the film's poster and original title, and the year and director that came from
   TMDB, before six months are up. It keeps the name, rankings, notes and anything you typed.
   Where TMDB's year or director had taken the place of one you typed, yours comes back, as it does
-  if TMDB withdraws its value or you unlink the film. Where you had typed none, unlinking keeps
-  TMDB's.
+  if TMDB withdraws its value.
+- **Unlinking** a film by hand does the same: the poster and TMDB's year and director go, and what
+  you had typed comes back.
 - **Posters** load straight from TMDB's image server (`image.tmdb.org`), so the browsers of the
   people using your app contact TMDB. The app stores no copies.
 - **What is typed** into the add box of such a topic is sent to TMDB by your server, without the

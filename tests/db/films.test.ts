@@ -184,14 +184,15 @@ describe('linking a film you already have', () => {
 			fields: { year: 2021, director: 'Ada Lark' }
 		});
 
-		expect(await unlinkItem(getDb(), item.id)).toMatchObject({
+		const unlinked = await unlinkItem(getDb(), item.id);
+		expect(unlinked).toMatchObject({
 			source: null,
 			sourceId: null,
 			posterPath: null,
 			originalTitle: null,
-			refreshedAt: null,
-			fields: { year: 2021, director: 'Ada Lark' }
+			refreshedAt: null
 		});
+		expect(unlinked.fields).toEqual({});
 		expect((await edit('My Sand Planet', { year: '1999' })).fields.year).toBe(1999);
 	});
 });
@@ -283,12 +284,11 @@ describe('what TMDB supplied and what a person typed', () => {
 		});
 	});
 
-	it('leaves everything in place when unlinked by hand', async () => {
+	it('takes what TMDB supplied with it when unlinked by hand', async () => {
 		const item = await added(101);
-		expect(await unlinkItem(getDb(), item.id)).toMatchObject({
-			fields: { year: 2021, director: 'Ada Lark' },
-			sourceFields: null
-		});
+		const unlinked = await unlinkItem(getDb(), item.id);
+		expect(unlinked.fields).toEqual({});
+		expect(unlinked.sourceFields).toBeNull();
 	});
 });
 
@@ -345,12 +345,12 @@ describe('what was typed, once TMDB’s value has taken its place', () => {
 		expect(edited.fields.director).toBe('Edited');
 	});
 
-	it('comes back on unlinking; where nothing was typed, TMDB’s stays', async () => {
+	it('comes back on unlinking; where nothing was typed, the field is empty', async () => {
 		const item = await typed('Planet', { director: 'Typed Person' });
 		await linkItem(getDb(), item.id, 101);
 
-		expect(await unlinkItem(getDb(), item.id)).toMatchObject({
-			fields: { year: 2021, director: 'Typed Person' },
+		expect((await unlinkItem(getDb(), item.id)).fields).toEqual({ director: 'Typed Person' });
+		expect(await getItem(getDb(), item.id)).toMatchObject({
 			typedFields: null,
 			sourceFields: null
 		});
