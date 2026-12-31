@@ -59,7 +59,11 @@ export const test = base.extend<{ tmdb: FakeTmdb; app: App; user: User }>({
 		const port = await freePort();
 		const url = `http://127.0.0.1:${port}`;
 		const signals = pathToFileURL(resolve('tests/support/signals.mjs')).href;
-		const server = spawn(process.execPath, ['--import', signals, 'build'], {
+		// TEMPORARY stress diagnostics, not for merging.
+		const reports = `${process.env.RUNNER_TEMP ?? '.'}/report-${port}`;
+		(await import('node:fs')).mkdirSync(reports, { recursive: true });
+		const flags = ['--report-on-signal', `--report-dir=${reports}`];
+		const server = spawn(process.execPath, [...flags, '--import', signals, 'build'], {
 			env: {
 				...process.env,
 				DATABASE_URL: databaseUrl,
@@ -92,7 +96,30 @@ export const test = base.extend<{ tmdb: FakeTmdb; app: App; user: User }>({
 		await use({ url, db, stop });
 
 		await close();
-		await stop();
+		const began = Date.now();
+		const stopped = stop();
+		const slow = await Promise.race([
+			stopped.then(() => false),
+			new Promise<boolean>((r) => setTimeout(() => r(true), 12_000).unref())
+		]);
+		if (slow) {
+			const { execSync } = await import('node:child_process');
+			const { readdirSync, readFileSync } = await import('node:fs');
+			const sockets = execSync(
+				`ss -tanpo | grep -E ':${port}\\b|pid=${server.pid},' || true`
+			).toString();
+			server.kill('SIGUSR2');
+			await new Promise((r) => setTimeout(r, 1500));
+			const handles = readdirSync(reports).flatMap((file) =>
+				JSON.parse(readFileSync(`${reports}/${file}`, 'utf8')).libuv.filter(
+					(h: { is_active: boolean }) => h.is_active
+				)
+			);
+			await stopped;
+			throw new Error(
+				`STRESS-SLOW ${Date.now() - began} ms\n${sockets}\n${JSON.stringify(handles)}`
+			);
+		}
 		expect(errors, 'the server logged errors').toBe('');
 	},
 	baseURL: async ({ app }, use) => {
