@@ -8,12 +8,16 @@ group take 7 questions at most.
 
 - **Topics** you define: restaurants, movies, books, anything, each with a few extra fields.
 - **Ranked and want-to-try lists**, filtered by those fields, with notes and dates.
+- **Suggestions while you type**, so nothing gets added twice. They forgive typos and accents.
+- **Films from [TMDB](#films-from-tmdb)**, if you want: pick one and its year, director and poster
+  come with it.
 - **Compare** your list with someone else's.
 - **For a household or a group of friends.** Passwords or single sign-on. No open sign-up.
 - **Installable** on a phone from the browser. It needs a connection.
 
 It runs as one app container plus Postgres, on `linux/amd64` and `linux/arm64` (such as a
-Raspberry Pi), and uses under 250 MB of memory when idle. See [the design](docs/design.html).
+Raspberry Pi), and uses under 250 MB of memory when idle. See [the design](docs/design.html), and
+[the design of suggestions and TMDB](docs/find-and-tmdb-design.html).
 
 ## Quick start
 
@@ -43,7 +47,38 @@ Instead of building, you can use the image published from `main`,
 `PECKING_ORDER_IMAGE` in `.env`, then run `docker compose up -d --no-build`.
 
 The database is migrated when the app starts, so updating is `git pull` and the same
-`docker compose up` command.
+`docker compose up` command. Back up first.
+
+**Running your own Postgres?** The app uses the `pg_trgm` extension for suggestions and adds it
+itself. Postgres ships it and lets the database's owner add it; a managed or locked-down server
+has to allow it.
+
+## Films from TMDB
+
+A topic such as Movies can search [The Movie Database](https://www.themoviedb.org) as you type.
+It is off until you set it up, and each installation uses its own key.
+
+1. Make a free TMDB account and ask for an API key in its
+   [account settings](https://www.themoviedb.org/settings/api). TMDB's free use is for
+   non-commercial purposes; read [its terms](https://www.themoviedb.org/api-terms-of-use).
+2. Under **Admin → Connections**, paste the API key or the read access token. The app checks it
+   with TMDB before saving it, and never shows it again. No restart is needed.
+3. Under **Admin → Topics**, edit the topic and set **Source** to **TMDB**. It gets Year and
+   Director fields if it has none.
+
+Films you added earlier can be linked from their page with **Find on TMDB**. Their names,
+rankings and notes stay.
+
+- **The key** is stored unencrypted in the database, so **your backups contain it**. Keep them
+  private. You can replace the key at any time.
+- **Six months.** TMDB doesn't allow keeping its data longer, so the app fetches each film again
+  about every five months. If it can't for too long (the key was removed or refused, or TMDB was
+  out of reach), it clears the film's poster, original title, year and director before six months
+  are up, and keeps its name, rankings and notes.
+- **Posters** load straight from TMDB's image server (`image.tmdb.org`), so the browsers of the
+  people using your app contact TMDB. The app stores no copies.
+- **What is typed** into the add box of such a topic is sent to TMDB by your server, without the
+  person's name or account.
 
 ## Settings
 
@@ -173,7 +208,8 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U pecking -d pecking < backup
 docker compose up -d
 ```
 
-The backup holds password hashes and everyone's notes, so keep it somewhere private.
+The backup holds password hashes, everyone's notes and your [TMDB key](#films-from-tmdb) if you
+set one, so keep it somewhere private.
 
 ## Development
 

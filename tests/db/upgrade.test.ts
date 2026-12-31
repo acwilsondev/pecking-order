@@ -1,6 +1,12 @@
+import { eq } from 'drizzle-orm';
 import postgres from 'postgres';
 import { describe, expect, it } from 'vitest';
+import { createDb } from '#lib/server/db/index.ts';
 import { runMigrations } from '#lib/server/db/migrate.ts';
+import { topics, users } from '#lib/server/db/schema.ts';
+import { rankedList } from '#lib/server/rankings.ts';
+import { suggestItems } from '#lib/server/suggest.ts';
+import { wantList } from '#lib/server/wants.ts';
 import { migrateFirstRelease } from '../support/migrate-main';
 import { emptyDatabase } from '../support/pg';
 
@@ -43,6 +49,26 @@ describe('upgrading a database from the first release', () => {
 			await runMigrations(url);
 
 			expect(await snapshot(sql)).toEqual(before);
+			// Nothing is linked or set up until somebody does it.
+			const [added] = await sql`select count(*)::int as linked from items
+				where source is not null or source_id is not null or poster_path is not null
+					or original_title is not null or refreshed_at is not null`;
+			expect(added?.linked).toBe(0);
+			expect(await sql`select 1 from topics where source is not null`).toHaveLength(0);
+			expect(await sql`select 1 from connections`).toHaveLength(0);
+
+			// And the app reads it: the list, its note, the wants and the suggestions.
+			const { db, close } = createDb(url);
+			const [alex] = await db.select().from(users);
+			const [movies] = await db.select().from(topics).where(eq(topics.slug, 'movies'));
+			expect(await rankedList(db, alex!.id, movies!.id)).toMatchObject([
+				{ rank: 1, note: 'Sand everywhere.', doneOn: '2026-03-14', item: { name: 'Dune' } }
+			]);
+			expect(await wantList(db, alex!.id, movies!.id)).toMatchObject([{ name: 'Café Society' }]);
+			expect(await suggestItems(db, alex!.id, movies!.id, 'cafe soc')).toMatchObject([
+				{ name: 'Café Society', mine: { kind: 'want' } }
+			]);
+			await close();
 			const [index] = await sql`select indexdef from pg_indexes
 				where indexname = 'items_name_key_trgm'`;
 			expect(index?.indexdef).toContain('gin_trgm_ops');
