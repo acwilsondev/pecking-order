@@ -17,6 +17,6 @@ export const formatScore = (score: number) => score.toFixed(1);
 
 /** Says which of a linked film's fields are TMDB's. */
 export function fromTmdb(keys: readonly string[]): string {
-	if (keys.length > 1) return 'Year and director come from TMDB.';
-	return keys[0] === 'year' ? 'Year comes from TMDB.' : 'Director comes from TMDB.';
+	if (keys.length > 1) return 'Release year and director come from TMDB.';
+	return keys[0] === 'year' ? 'Release year comes from TMDB.' : 'Director comes from TMDB.';
 }

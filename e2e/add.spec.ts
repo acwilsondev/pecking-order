@@ -17,7 +17,7 @@ test('the extra fields wait until something is added by hand', async ({ page, ap
 	expect(user).toBeTruthy();
 	await enableTmdb(app.db);
 	await page.goto('/t/movies/add');
-	const year = page.getByLabel('Year');
+	const year = page.getByLabel('Release year');
 	const director = page.getByLabel('Director');
 	await expect(page.getByRole('button', { name: 'Add details by hand' })).toBeVisible();
 	await expect(year).toBeHidden();
@@ -48,7 +48,7 @@ test('the fields can be asked for before a name is typed', async ({ page, app, u
 
 	await page.getByRole('button', { name: 'Add details by hand' }).click();
 
-	await expect(page.getByLabel('Year')).toBeFocused();
+	await expect(page.getByLabel('Release year')).toBeFocused();
 	await expect(page.getByRole('button', { name: 'Add details by hand' })).toHaveCount(0);
 });
 
@@ -62,7 +62,7 @@ test('Enter shows the fields when films are on offer', async ({ page, app, user 
 
 	await name.press('Enter');
 
-	await expect(page.getByLabel('Year')).toBeFocused();
+	await expect(page.getByLabel('Release year')).toBeFocused();
 	await expect(page).toHaveURL(/\/add$/);
 	expect(await app.db.select().from(items)).toHaveLength(0);
 });
@@ -73,12 +73,12 @@ test('what was typed by hand stays in view after a refusal', async ({ page, app,
 	await page.goto('/t/movies/add');
 	await page.getByRole('button', { name: 'Add details by hand' }).click();
 	await page.getByLabel('Name').fill('Odd One');
-	await page.getByLabel('Year').fill('long ago');
+	await page.getByLabel('Release year').fill('long ago');
 	await page.getByRole('button', { name: 'Rank it' }).click();
 
-	await expect(page.getByRole('alert')).toContainText('Year has to be a number');
-	await expect(page.getByLabel('Year')).toHaveValue('long ago');
-	await expect(page.getByLabel('Year')).toBeVisible();
+	await expect(page.getByRole('alert')).toContainText('Release year has to be a number');
+	await expect(page.getByLabel('Release year')).toHaveValue('long ago');
+	await expect(page.getByLabel('Release year')).toBeVisible();
 });
 
 test('with JavaScript off the fields always show', async ({ browser, app, user }) => {
@@ -88,11 +88,11 @@ test('with JavaScript off the fields always show', async ({ browser, app, user }
 	const page = await context.newPage();
 	await page.goto('/t/movies/add');
 
-	await expect(page.getByLabel('Year')).toBeVisible();
+	await expect(page.getByLabel('Release year')).toBeVisible();
 	await expect(page.getByLabel('Director')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Add details by hand' })).toBeHidden();
 	await page.getByLabel('Name').fill('Plain Film');
-	await page.getByLabel('Year').fill('1999');
+	await page.getByLabel('Release year').fill('1999');
 	await page.getByRole('button', { name: 'Want to watch' }).click();
 
 	await expect(page).toHaveURL(/tab=want/);

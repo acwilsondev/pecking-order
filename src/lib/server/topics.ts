@@ -21,7 +21,7 @@ const MAX_FIELDS = 8;
 
 /** The fields a film's details are kept in, under the topic's own field keys. */
 export const SOURCE_FIELDS: FieldDef[] = [
-	{ key: 'year', label: 'Year', type: 'number' },
+	{ key: 'year', label: 'Release year', type: 'number' },
 	{ key: 'director', label: 'Director', type: 'text' }
 ];
 
@@ -95,7 +95,7 @@ function withSourceFields(fields: FieldDef[], turningOn: boolean): FieldDef[] {
 	}
 	if (fields.length + missing.length > MAX_FIELDS) {
 		throw new InputError(
-			`TMDB needs fields for Year and Director, and a topic can have ${MAX_FIELDS} at most. Remove a field first.`
+			`TMDB needs fields for Release year and Director, and a topic can have ${MAX_FIELDS} at most. Remove a field first.`
 		);
 	}
 	for (const { label } of missing) {

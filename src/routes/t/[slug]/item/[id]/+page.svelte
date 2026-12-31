@@ -182,8 +182,8 @@
 			<details>
 				<summary>Unlink from TMDB</summary>
 				<p class="muted">
-					The poster goes, and so do the year and director that came from TMDB. Any you had typed
-					come back.
+					The poster goes, and so do the release year and director that came from TMDB. Any you had
+					typed come back.
 				</p>
 				<form method="post" action="?/unlink" class="stack" {@attach enhance()}>
 					<button>Yes, unlink it</button>

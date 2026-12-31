@@ -233,7 +233,7 @@ describe('what TMDB supplied and what a person typed', () => {
 		tmdb.films[3]!.release_date = '2001-05-05';
 		await refreshFilms(getDb(), client(), later(151));
 
-		await expect(edit(item.id, { year: '1' })).rejects.toThrow('Year comes from TMDB');
+		await expect(edit(item.id, { year: '1' })).rejects.toThrow('Release year comes from TMDB');
 		expect((await edit(item.id, { director: 'A Third' })).fields).toEqual({
 			year: 2001,
 			director: 'A Third'

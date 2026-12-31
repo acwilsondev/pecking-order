@@ -140,7 +140,7 @@ describe('a topic’s source', () => {
 		await expect(saveTopic(getDb(), input({ source: 'tmdb' }))).rejects.toThrow('Connections');
 	});
 
-	it('adds year and director when turned on, and holds on to them', async () => {
+	it('adds release year and director when turned on, and holds on to them', async () => {
 		await saveApiKey(getDb(), FAKE_KEY);
 		const movies = await starterTopic(database.db, 'movies');
 
@@ -152,7 +152,7 @@ describe('a topic’s source', () => {
 
 		expect(on.source).toBe('tmdb');
 		expect(on.fields).toEqual([
-			{ key: 'year', label: 'Year', type: 'number' },
+			{ key: 'year', label: 'Release year', type: 'number' },
 			{ key: 'director', label: 'Director', type: 'text' }
 		]);
 		await expect(
