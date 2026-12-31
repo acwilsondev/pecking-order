@@ -30,7 +30,7 @@ export type App = {
 	stop(): Promise<void>;
 };
 
-async function emptyDatabase(): Promise<string> {
+export async function emptyDatabase(): Promise<string> {
 	const url = new URL(process.env.E2E_PG_URL!);
 	const sql = postgres(url.toString(), { max: 1 });
 	const name = `e_${randomUUID().replaceAll('-', '')}`;
@@ -38,6 +38,48 @@ async function emptyDatabase(): Promise<string> {
 	await sql.end();
 	url.pathname = `/${name}`;
 	return url.toString();
+}
+
+/**
+ * Starts the built app and waits until it says it is listening. An answer from /healthz would not
+ * do: the port was free when picked, but another test may have taken it since. Then ours fails to
+ * listen, and is started again on another.
+ */
+export async function startApp(env: Record<string, string>, pickPort = freePort) {
+	const signals = pathToFileURL(resolve('tests/support/signals.mjs')).href;
+	for (let attempt = 1; ; attempt++) {
+		const port = await pickPort();
+		const url = `http://127.0.0.1:${port}`;
+		const server = spawn(process.execPath, ['--import', signals, 'build'], {
+			env: { ...process.env, ...env, ORIGIN: url, HOST: '127.0.0.1', PORT: String(port) },
+			stdio: ['ignore', 'pipe', 'pipe', 'ipc']
+		});
+		// Listened for from the start: a process that has already gone says so only once.
+		const exited = new Promise<void>((done) => server.once('close', () => done()));
+		let errors = '';
+		server.stderr!.on('data', (chunk) => (errors += chunk));
+		let output = '';
+		const listening = await new Promise<boolean>((answer) => {
+			server.stdout!.on('data', (chunk) => {
+				output += chunk;
+				if (output.includes('Listening on')) answer(true);
+			});
+			void exited.then(() => answer(false));
+		});
+		if (listening) {
+			const stop = () => {
+				if (server.exitCode === null && server.signalCode === null) {
+					if (process.platform === 'win32') server.send('SIGTERM');
+					else server.kill('SIGTERM');
+				}
+				return exited;
+			};
+			return { url, stop, errors: () => errors };
+		}
+		if (attempt === 3 || !errors.includes('EADDRINUSE')) {
+			throw new Error(`the app did not start: ${errors}`);
+		}
+	}
 }
 
 export const test = base.extend<{ tmdb: FakeTmdb; app: App; user: User }>({
@@ -56,79 +98,17 @@ export const test = base.extend<{ tmdb: FakeTmdb; app: App; user: User }>({
 	},
 	app: async ({ tmdb }, use) => {
 		const databaseUrl = await emptyDatabase();
-		const port = await freePort();
-		const url = `http://127.0.0.1:${port}`;
-		const signals = pathToFileURL(resolve('tests/support/signals.mjs')).href;
-		// TEMPORARY stress diagnostics, not for merging.
-		const reports = `${process.env.RUNNER_TEMP ?? '.'}/report-${port}`;
-		(await import('node:fs')).mkdirSync(reports, { recursive: true });
-		const flags = ['--report-on-signal', `--report-dir=${reports}`];
-		const server = spawn(process.execPath, [...flags, '--import', signals, 'build'], {
-			env: {
-				...process.env,
-				DATABASE_URL: databaseUrl,
-				ORIGIN: url,
-				HOST: '127.0.0.1',
-				PORT: String(port),
-				TMDB_TEST_BASE_URL: tmdb.url
-			},
-			stdio: ['ignore', 'ignore', 'pipe', 'ipc']
+		const { url, stop, errors } = await startApp({
+			DATABASE_URL: databaseUrl,
+			TMDB_TEST_BASE_URL: tmdb.url
 		});
-		let errors = '';
-		server.stderr!.on('data', (chunk) => (errors += chunk));
-		await expect
-			.poll(async () => (await fetch(`${url}/healthz`).catch(() => null))?.status, {
-				message: 'the app did not start',
-				timeout: 30_000
-			})
-			.toBe(200);
 		const { db, close } = createDb(databaseUrl);
-
-		const exited = new Promise<void>((done) => server.once('exit', () => done()));
-		const stop = () => {
-			if (server.exitCode === null && server.signalCode === null) {
-				if (process.platform === 'win32') server.send('SIGTERM');
-				else server.kill('SIGTERM');
-			}
-			return exited;
-		};
 
 		await use({ url, db, stop });
 
-		console.log(`STRESS teardown begins ${port}`);
 		await close();
-		console.log(`STRESS test database closed ${port}`);
-		const began = Date.now();
-		const stopped = stop();
-		const slow = await Promise.race([
-			stopped.then(() => false),
-			new Promise<boolean>((r) => setTimeout(() => r(true), 12_000).unref())
-		]);
-		if (slow) {
-			const { execSync } = await import('node:child_process');
-			const { readdirSync, readFileSync } = await import('node:fs');
-			const sockets = execSync(
-				`ss -tanpo | grep -E ':${port}\\b|pid=${server.pid},' || true`
-			).toString();
-			server.kill('SIGUSR2');
-			await new Promise((r) => setTimeout(r, 1500));
-			const handles = readdirSync(reports).flatMap((file) =>
-				JSON.parse(readFileSync(`${reports}/${file}`, 'utf8')).libuv.filter(
-					(h: { is_active: boolean }) => h.is_active
-				)
-			);
-			const said = `STRESS-SLOW port ${port} ${Date.now() - began} ms\nstderr: ${errors}\n${sockets}\n${JSON.stringify(handles)}`;
-			console.log(said);
-			const gone = await Promise.race([
-				stopped.then(() => true),
-				new Promise<boolean>((r) => setTimeout(() => r(false), 20_000).unref())
-			]);
-			console.log(`STRESS exited by itself: ${gone}`);
-			if (!gone) server.kill('SIGKILL');
-			await stopped;
-			throw new Error(said);
-		}
-		expect(errors, 'the server logged errors').toBe('');
+		await stop();
+		expect(errors(), 'the server logged errors').toBe('');
 	},
 	baseURL: async ({ app }, use) => {
 		await use(app.url);
