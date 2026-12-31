@@ -77,9 +77,18 @@ export const items = pgTable(
 		createdBy: uuid('created_by')
 			.notNull()
 			.references(() => users.id),
-		createdAt: createdAt()
+		createdAt: createdAt(),
+		/** Set while the item is linked to a film or the like elsewhere. */
+		source: text('source', { enum: ['tmdb'] }),
+		sourceId: text('source_id'),
+		posterPath: text('poster_path'),
+		originalTitle: text('original_title'),
+		refreshedAt: timestamp('refreshed_at', { withTimezone: true })
 	},
-	(t) => [index('items_topic_name_key').on(t.topicId, t.nameKey)]
+	(t) => [
+		index('items_topic_name_key').on(t.topicId, t.nameKey),
+		unique('items_topic_source').on(t.topicId, t.source, t.sourceId)
+	]
 );
 
 const itemId = (column = 'item_id') =>

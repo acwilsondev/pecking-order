@@ -60,11 +60,11 @@
 - [x] A refused key during use sets the connection status to `refused`.
 
 ### Task 4: Adding and linking films
-- [ ] `GET /t/[slug]/suggest/tmdb?q=`: only for topics with the source; leaves out films already in the topic; returns `{ results, problem }`. At most 40 searches per person per 10 seconds.
-- [ ] `addFromTmdb(db, userId, topicId, tmdbId, opts)`: fetch outside any transaction; then, under a lock, reuse the linked item, ask about hand-typed items with the same name key, or create. New items take TMDB's title.
-- [ ] `linkItem` and `unlinkItem`: linking keeps the item's name, rankings and notes and fills year, director and poster. If the film is already on another item, say which and change nothing. Unlinking keeps year and director as editable values and drops the poster. Same permission as editing an item.
-- [ ] Editing a linked item cannot change year or director, on the server too. The name stays editable.
-- [ ] Fix: saving for later while the item is deleted gives "No such item." (404), not "Internal Error". Reproduce it with a test first.
+- [x] `GET /t/[slug]/suggest/tmdb?q=`: only for topics with the source; leaves out films already in the topic; returns `{ results, problem }`. At most 40 searches per person per 10 seconds.
+- [x] `addFromTmdb(db, userId, topicId, tmdbId, opts)`: fetch outside any transaction; then, under a lock, reuse the linked item, ask about hand-typed items with the same name key, or create. New items take TMDB's title.
+- [x] `linkItem` and `unlinkItem`: linking keeps the item's name, rankings and notes and fills year, director and poster. If the film is already on another item, say which and change nothing. Unlinking keeps year and director as editable values and drops the poster. Same permission as editing an item.
+- [x] Editing a linked item cannot change year or director, on the server too. The name stays editable.
+- [x] Fix: saving for later while the item is deleted gives "No such item." (404), not "Internal Error". Reproduce it with a test first.
 
 ### Task 5: Screens
 - [ ] TMDB results under "From TMDB" in the add box, with posters and years; a quiet line when TMDB can't be reached.
