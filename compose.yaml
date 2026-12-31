@@ -3,6 +3,8 @@ services:
     build: .
     image: ${PECKING_ORDER_IMAGE:-pecking-order}
     restart: unless-stopped
+    # A request under way when the app is stopped is given time to finish.
+    stop_grace_period: 20s
     # Idle use is under 100 MB. This keeps a runaway process from taking the machine with it.
     mem_limit: 512m
     ports:

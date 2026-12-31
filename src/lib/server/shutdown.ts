@@ -16,18 +16,33 @@ export function watchConnections(): { dropWaiting(): void; stop(): void } {
 		if (known === undefined) socket.once('close', () => open.delete(socket));
 		open.set(socket, (known ?? 0) + requests);
 	};
+	let stopping = false;
+	/**
+	 * Once stopping, a kept connection has nothing more to wait for after its last response. Left
+	 * alone it stays for as long as the server keeps one, and holds up the exit.
+	 */
+	const finished = (socket: Socket) => {
+		add(socket, -1);
+		// After Node has moved on to any response queued behind this one.
+		if (stopping) {
+			setImmediate(() => {
+				if ((open.get(socket) ?? 1) <= 0) socket.end(() => socket.destroy());
+			});
+		}
+	};
 	const listeners = {
 		'net.server.socket': (message: unknown) => add((message as { socket: Socket }).socket, 0),
 		'http.server.request.start': (message: unknown) =>
 			add((message as { socket: Socket }).socket, 1),
 		'http.server.response.finish': (message: unknown) =>
-			add((message as { socket: Socket }).socket, -1)
+			finished((message as { socket: Socket }).socket)
 	};
 	for (const [name, listener] of Object.entries(listeners)) subscribe(name, listener);
 
 	return {
-		/** Closes the connections with no request under way. */
+		/** Closes the connections with no request under way, and the others as they finish. */
 		dropWaiting() {
+			stopping = true;
 			for (const [socket, requests] of open) if (requests <= 0) socket.destroy();
 		},
 		stop() {
