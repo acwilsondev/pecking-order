@@ -81,6 +81,6 @@
 - [x] Tests with a set clock: day 149, 151 and 176; no key; TMDB failing; one bad film doesn't block the rest.
 
 ### Task 7: Upgrade proof and docs
-- [ ] A test that takes a database made by the current `main`, with people, rankings, notes and wants, migrates it, and finds them unchanged.
-- [ ] README: suggestions, getting a TMDB key, where the key is stored and that backups contain it, six months, that posters load from TMDB, and that a self-managed Postgres must allow `pg_trgm`.
-- [ ] All checks, all tests, the image and Compose jobs, and idle memory still under 250 MB. Screenshots of each changed screen, light and dark, at 390px.
+- [x] A test that takes a database made by the current `main`, with people, rankings, notes and wants, migrates it, and finds them unchanged.
+- [x] README: suggestions, getting a TMDB key, where the key is stored and that backups contain it, six months, that posters load from TMDB, and that a self-managed Postgres must allow `pg_trgm`.
+- [x] All checks, all tests, the image and Compose jobs, and idle memory still under 250 MB. Screenshots of each changed screen, light and dark, at 390px.
