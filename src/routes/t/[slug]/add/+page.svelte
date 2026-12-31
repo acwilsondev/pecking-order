@@ -167,9 +167,10 @@
 					oninput={(event) => search(event.currentTarget.value)}
 					onkeydown={(event) => {
 						if (event.key === 'Escape') search('');
-						// With something to pick on screen, Enter (Go on a phone) must not add what
-						// is half typed. It does what "Add … by hand" does.
-						if (event.key === 'Enter' && showing && !event.isComposing) {
+						// With something to pick on screen, or on its way, Enter (Go on a phone) must
+						// not add what is half typed. It does what "Add … by hand" does.
+						const suggesting = count > 0 || searchOwn.pending() || searchFilms.pending();
+						if (event.key === 'Enter' && suggesting && !event.isComposing) {
 							event.preventDefault();
 							void byHand();
 						}

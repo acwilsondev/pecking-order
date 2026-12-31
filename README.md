@@ -75,6 +75,9 @@ rankings and notes stay.
   about every five months. If it can't for too long (the key was removed or refused, or TMDB was
   out of reach), it clears the film's poster and original title, and the year and director that came from
   TMDB, before six months are up. It keeps the name, rankings, notes and anything you typed.
+  Where TMDB's year or director had taken the place of one you typed, yours comes back, as it does
+  if TMDB withdraws its value or you unlink the film. Where you had typed none, unlinking keeps
+  TMDB's.
 - **Posters** load straight from TMDB's image server (`image.tmdb.org`), so the browsers of the
   people using your app contact TMDB. The app stores no copies.
 - **What is typed** into the add box of such a topic is sent to TMDB by your server, without the

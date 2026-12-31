@@ -239,7 +239,7 @@ describe('what TMDB supplied and what a person typed', () => {
 		});
 	});
 
-	it('replaces a typed value at linking when TMDB has one, and clears that one later', async () => {
+	it('replaces a typed value at linking when TMDB has one, and sets the typed one aside', async () => {
 		const item = await typed('Planet', { year: '1980', director: 'Typed Person' });
 		tmdb.films[0]!.directors = [];
 		expect(await linkItem(getDb(), item.id, 101)).toMatchObject({
@@ -249,7 +249,10 @@ describe('what TMDB supplied and what a person typed', () => {
 
 		await refreshFilms(getDb(), null, later(176));
 
-		expect((await getItem(getDb(), item.id)).fields).toEqual({ director: 'Typed Person' });
+		expect((await getItem(getDb(), item.id)).fields).toEqual({
+			year: 1980,
+			director: 'Typed Person'
+		});
 	});
 
 	it('lets TMDB’s value win over a typed one when it turns up later', async () => {
@@ -286,6 +289,95 @@ describe('what TMDB supplied and what a person typed', () => {
 			fields: { year: 2021, director: 'Ada Lark' },
 			sourceFields: null
 		});
+	});
+});
+
+describe('what was typed, once TMDB’s value has taken its place', () => {
+	const later = (days: number) => new Date(Date.now() + days * 86_400_000);
+	const client = () => createTmdb({ baseUrl: tmdb.url, key: FAKE_KEY, pause: { until: 0 } });
+	const fields = async (id: string) => (await getItem(getDb(), id)).fields;
+	const right = { year: 2021, director: 'Ada Lark' };
+	const own = { year: 1980, director: 'Typed Person' };
+
+	it('comes back at 175 days, when it was the same as TMDB’s', async () => {
+		const item = await typed('Sand Planet', { year: '2021', director: 'Ada Lark' });
+		await linkItem(getDb(), item.id, 101);
+
+		await refreshFilms(getDb(), null, later(176));
+
+		expect(await getItem(getDb(), item.id)).toMatchObject({
+			source: null,
+			typedFields: null,
+			fields: right
+		});
+	});
+
+	it('comes back at 175 days, after refreshes, when TMDB’s was different', async () => {
+		const item = await typed('Planet', { year: '1980', director: 'Typed Person' });
+		expect(await linkItem(getDb(), item.id, 101)).toMatchObject({
+			fields: right,
+			typedFields: own
+		});
+		await refreshFilms(getDb(), client(), later(151));
+		expect(await getItem(getDb(), item.id)).toMatchObject({ fields: right, typedFields: own });
+
+		await refreshFilms(getDb(), null, later(400));
+
+		expect(await fields(item.id)).toEqual(own);
+	});
+
+	it('comes back when TMDB withdraws its value, and can be edited again', async () => {
+		const item = await typed('Planet', { director: 'Typed Person' });
+		await linkItem(getDb(), item.id, 101);
+		tmdb.films[0]!.directors = [];
+
+		await refreshFilms(getDb(), client(), later(151));
+
+		expect(await getItem(getDb(), item.id)).toMatchObject({
+			fields: { year: 2021, director: 'Typed Person' },
+			sourceFields: ['year'],
+			typedFields: null
+		});
+		const edited = await updateItem(getDb(), item.id, {
+			name: 'Planet',
+			fields: { director: 'Edited' }
+		});
+		expect(edited.fields.director).toBe('Edited');
+	});
+
+	it('comes back on unlinking; where nothing was typed, TMDB’s stays', async () => {
+		const item = await typed('Planet', { director: 'Typed Person' });
+		await linkItem(getDb(), item.id, 101);
+
+		expect(await unlinkItem(getDb(), item.id)).toMatchObject({
+			fields: { year: 2021, director: 'Typed Person' },
+			typedFields: null,
+			sourceFields: null
+		});
+	});
+
+	it('survives linking the wrong film, unlinking and linking another', async () => {
+		const item = await typed('Planet', { year: '1980', director: 'Typed Person' });
+		await linkItem(getDb(), item.id, 101);
+		await unlinkItem(getDb(), item.id);
+		// A film with neither.
+		expect((await linkItem(getDb(), item.id, 104)).fields).toEqual(own);
+		await unlinkItem(getDb(), item.id);
+		await linkItem(getDb(), item.id, 103);
+
+		await refreshFilms(getDb(), null, later(176));
+
+		expect(await fields(item.id)).toEqual(own);
+	});
+
+	it('is kept while the name of the linked item is edited', async () => {
+		const item = await typed('Planet', { year: '1980', director: 'Typed Person' });
+		await linkItem(getDb(), item.id, 101);
+		await updateItem(getDb(), item.id, { name: 'A better name', fields: {} });
+
+		await refreshFilms(getDb(), null, later(176));
+
+		expect(await getItem(getDb(), item.id)).toMatchObject({ name: 'A better name', fields: own });
 	});
 });
 

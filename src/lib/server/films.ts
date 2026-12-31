@@ -3,7 +3,7 @@
  * lists and compare treat it like any other. Requests to TMDB are made before a transaction
  * starts, never inside one.
  */
-import { and, asc, eq, isNotNull, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, lt, sql, type SQL } from 'drizzle-orm';
 import { createLimiter } from './auth/rate-limit.ts';
 import { getConnection, withTmdb } from './connections.ts';
 import type { Db } from './db/index.ts';
@@ -68,33 +68,41 @@ async function fetchFilm(db: Db, tmdbId: number): Promise<FilmDetails> {
 }
 
 /**
- * What an item takes from its film. What TMDB has replaces what was there. A value it supplied
- * before and has withdrawn goes; one a person typed stays. A field the topic no longer shows is
- * kept up to date all the same.
+ * What an item takes from its film. What TMDB has replaces what was there, and what a person had
+ * typed is set aside. When TMDB withdraws a value, the typed one comes back, or the field is left
+ * empty. A field the topic no longer shows is kept up to date all the same.
  */
 export function filmValues(
 	topic: Topic,
 	film: FilmDetails,
-	stored: { fields: FieldValues; sourceFields: string[] | null },
+	stored: Pick<Item, 'fields' | 'sourceFields' | 'typedFields'>,
 	now: Date
 ) {
 	const fields: FieldValues = { ...stored.fields };
+	const typed: FieldValues = { ...stored.typedFields };
 	const sourceFields: string[] = [];
 	for (const [key, value] of [
 		['year', film.year],
 		['director', film.director]
 	] as const) {
 		const type = topic.fields.find((f) => f.key === key)?.type;
+		const supplied = stored.sourceFields?.includes(key);
 		if (value !== null) {
+			const theirs = fields[key];
+			if (!supplied && theirs !== undefined) typed[key] = theirs;
 			fields[key] = type === 'text' ? String(value) : value;
 			sourceFields.push(key);
-		} else if (stored.sourceFields?.includes(key)) {
-			delete fields[key];
+		} else if (supplied) {
+			const theirs = typed[key];
+			if (theirs === undefined) delete fields[key];
+			else fields[key] = theirs;
+			delete typed[key];
 		}
 	}
 	return {
 		fields,
 		sourceFields,
+		typedFields: Object.keys(typed).length ? typed : null,
 		posterPath: film.posterPath,
 		originalTitle: film.originalTitle,
 		refreshedAt: now
@@ -161,7 +169,12 @@ export async function addFromTmdb(
 				createdBy: userId,
 				source: 'tmdb',
 				sourceId: `${film.tmdbId}`,
-				...filmValues(topic, film, { fields: {}, sourceFields: null }, new Date())
+				...filmValues(
+					topic,
+					film,
+					{ fields: {}, sourceFields: null, typedFields: null },
+					new Date()
+				)
 			})
 			.returning();
 		return { kind: 'created' as const, item: item! };
@@ -216,17 +229,25 @@ export const UNLINKED = {
 	posterPath: null,
 	originalTitle: null,
 	refreshedAt: null,
-	sourceFields: null
+	sourceFields: null,
+	typedFields: null
 };
 
-/** Year and director stay, as values anyone can edit. */
+/** An item's fields with what a person had typed put back. */
+const withTyped = (fields: SQL) => sql`${fields} || coalesce(${items.typedFields}, '{}'::jsonb)`;
+
+/** What was typed comes back. Where nothing was, TMDB's value stays; either can be edited. */
 export async function unlinkItem(db: Db, itemId: string): Promise<Item> {
 	const item = await getItem(db, itemId);
 	const topic = await getTopic(db, item.topicId);
 	assertOpen(topic);
 	const [unlinked] = await db.transaction(async (tx) => {
 		await assertStillOpen(tx, topic.id);
-		return tx.update(items).set(UNLINKED).where(eq(items.id, item.id)).returning();
+		return tx
+			.update(items)
+			.set({ ...UNLINKED, fields: withTyped(sql`${items.fields}`) })
+			.where(eq(items.id, item.id))
+			.returning();
 	});
 	if (!unlinked) throw new NotFound('No such item.');
 	return unlinked;
@@ -272,8 +293,11 @@ export async function refreshFilms(
 	if (signal?.aborted) return;
 	await db
 		.update(items)
-		// Only what TMDB supplied. The right-hand sides see the row as it was.
-		.set({ ...UNLINKED, fields: sql`${items.fields} - coalesce(${items.sourceFields}, '{}')` })
+		// Only what TMDB supplied goes. The right-hand sides see the row as it was.
+		.set({
+			...UNLINKED,
+			fields: withTyped(sql`(${items.fields} - coalesce(${items.sourceFields}, '{}'))`)
+		})
 		.where(linkedBefore(CLEAR_AFTER_DAYS));
 }
 

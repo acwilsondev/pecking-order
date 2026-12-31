@@ -63,3 +63,31 @@ describe('searching while typing', () => {
 		expect(shown).toEqual([null]);
 	});
 });
+
+describe('whether a search is still pending', () => {
+	it('is so from the typing until the answer', async () => {
+		const { search, asked } = setup();
+		expect(search.pending()).toBe(false);
+		search('du');
+		expect(search.pending()).toBe(true);
+		await vi.advanceTimersByTimeAsync(250);
+		expect(search.pending()).toBe(true);
+		asked[0]!.reply('found');
+		await vi.advanceTimersByTimeAsync(0);
+		expect(search.pending()).toBe(false);
+	});
+
+	it('is not so after a failure, or once too little is left to search for', async () => {
+		const failing = createSearch<string>(
+			() => Promise.reject(new Error('offline')),
+			() => {}
+		);
+		failing('dune');
+		await vi.advanceTimersByTimeAsync(250);
+		expect(failing.pending()).toBe(false);
+		const { search } = setup();
+		search('du');
+		search('');
+		expect(search.pending()).toBe(false);
+	});
+});

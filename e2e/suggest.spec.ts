@@ -129,3 +129,43 @@ test('the add box stays usable when searches are limited', async ({ page, app, u
 	await expect(question(page, 'How was it?')).toBeVisible();
 	expect(await app.db.select().from(items)).toHaveLength(1);
 });
+
+test('an Enter quicker than the suggestions does not add the half-typed name', async ({
+	page,
+	app,
+	user
+}) => {
+	await seedItem(app.db, user, 'Noodle Bar');
+	await page.goto('/t/restaurants/add');
+	const name = page.getByLabel('Name');
+	await name.pressSequentially('Noodle Ba');
+	await name.press('Enter');
+
+	await expect(page.getByLabel('City')).toBeFocused();
+	await expect(page).toHaveURL(/\/add$/);
+	expect(await app.db.select().from(items)).toHaveLength(1);
+});
+
+test('Enter adds at once when the search finds nothing', async ({ page, app, user }) => {
+	expect(user).toBeTruthy();
+	await page.goto('/t/restaurants/add');
+	const name = page.getByLabel('Name');
+	await name.pressSequentially('Brand New Place');
+	await expect(page.getByRole('status')).toHaveText('0 suggestions.');
+	await name.press('Enter');
+	await expect(question(page, 'How was it?')).toBeVisible();
+	expect(await app.db.select().from(items)).toHaveLength(1);
+});
+
+test('Enter adds at once when the search fails', async ({ page, app, user }) => {
+	expect(user).toBeTruthy();
+	await page.route('**/suggest?*', (route) => route.abort());
+	await page.goto('/t/restaurants/add');
+	const name = page.getByLabel('Name');
+	const failed = page.waitForEvent('requestfailed');
+	await name.pressSequentially('Offline Place');
+	await failed;
+	await name.press('Enter');
+	await expect(question(page, 'How was it?')).toBeVisible();
+	expect(await app.db.select().from(items)).toHaveLength(1);
+});

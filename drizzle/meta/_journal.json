@@ -36,6 +36,13 @@
       "when": 1798681667029,
       "tag": "0004_film_links",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798682422799,
+      "tag": "0005_typed_fields",
+      "breakpoints": true
     }
   ]
 }

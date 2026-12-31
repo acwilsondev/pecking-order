@@ -85,7 +85,9 @@ export const items = pgTable(
 		originalTitle: text('original_title'),
 		refreshedAt: timestamp('refreshed_at', { withTimezone: true }),
 		/** Which extra fields hold what the source supplied; the others are a person's. */
-		sourceFields: text('source_fields').array()
+		sourceFields: text('source_fields').array(),
+		/** What a person had typed in a field TMDB's value has taken over, to be put back. */
+		typedFields: jsonb('typed_fields').$type<FieldValues>()
 	},
 	(t) => [
 		index('items_topic_name_key').on(t.topicId, t.nameKey),

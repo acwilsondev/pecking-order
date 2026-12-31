@@ -41,8 +41,9 @@
 		<details>
 			<summary class="danger">Remove the key</summary>
 			<p class="muted">
-				Films you have keep their names, rankings and notes. Posters, years and directors that came
-				from TMDB can no longer be refreshed, so they are cleared before they are six months old.
+				Films you have keep their names, rankings, notes and anything you typed. Posters and the
+				years and directors that came from TMDB can no longer be refreshed, so they are cleared
+				before they are six months old. A year or director you had typed is then put back.
 			</p>
 			<form method="post" action="?/remove" class="stack" {@attach enhance()}>
 				<button class="danger">Yes, remove it</button>

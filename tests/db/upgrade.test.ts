@@ -7,7 +7,7 @@ import { topics, users } from '#lib/server/db/schema.ts';
 import { rankedList } from '#lib/server/rankings.ts';
 import { suggestItems } from '#lib/server/suggest.ts';
 import { wantList } from '#lib/server/wants.ts';
-import { migrateFirstRelease } from '../support/migrate-main';
+import { migrateFirst, migrateFirstRelease } from '../support/migrate-main';
 import { emptyDatabase } from '../support/pg';
 
 /** People, items, rankings, notes and wants, written the way the first release stored them. */
@@ -37,6 +37,30 @@ async function snapshot(sql: postgres.Sql) {
 	};
 }
 
+describe('upgrading a database that already has linked films', () => {
+	it('adds the column for typed values and changes nothing', async () => {
+		const url = await emptyDatabase();
+		// The schema before that column: the first five migrations.
+		await migrateFirst(url, 5);
+		const sql = postgres(url, { max: 1, onnotice: () => {} });
+		try {
+			await fill(sql);
+			await sql`update items set source = 'tmdb', source_id = '101', refreshed_at = now(),
+				source_fields = ${['year']} where name = 'Dune'`;
+			const rows = () => sql`select id, fields, source, source_id, source_fields, refreshed_at
+				from items order by name`;
+			const before = await rows();
+
+			await runMigrations(url);
+
+			expect(await rows()).toEqual(before);
+			expect(await sql`select 1 from items where typed_fields is not null`).toHaveLength(0);
+		} finally {
+			await sql.end();
+		}
+	});
+});
+
 describe('upgrading a database from the first release', () => {
 	it('keeps people, items, rankings, notes and wants as they were', async () => {
 		const url = await emptyDatabase();
@@ -52,7 +76,8 @@ describe('upgrading a database from the first release', () => {
 			// Nothing is linked or set up until somebody does it.
 			const [added] = await sql`select count(*)::int as linked from items
 				where source is not null or source_id is not null or poster_path is not null
-					or original_title is not null or refreshed_at is not null or source_fields is not null`;
+					or original_title is not null or refreshed_at is not null or source_fields is not null
+					or typed_fields is not null`;
 			expect(added?.linked).toBe(0);
 			expect(await sql`select 1 from topics where source is not null`).toHaveLength(0);
 			expect(await sql`select 1 from connections`).toHaveLength(0);

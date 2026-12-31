@@ -171,7 +171,8 @@
 			<details>
 				<summary>Unlink from TMDB</summary>
 				<p class="muted">
-					The poster goes. The year and director stay, and you can change them again.
+					The poster goes. A year or director you had typed comes back; where you had typed none,
+					TMDB’s stays. You can change them again.
 				</p>
 				<form method="post" action="?/unlink" class="stack" {@attach enhance()}>
 					<button>Yes, unlink it</button>

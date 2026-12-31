@@ -27,6 +27,7 @@
 - `items`: `source text null`, `source_id text null`, `poster_path text null`, `original_title text null`, `refreshed_at timestamptz null`. Unique on `(topic_id, source, source_id)`; nulls stay allowed.
 - Year and director are stored in `items.fields` under the topic field keys `year` and `director`, so filters keep working. Turning the source on adds whichever is missing (`year` number, `director` text); refuse with a clear message if that passes 8 fields. Those two cannot be removed while the source is on.
 - `items.source_fields text[] null`: which of year and director TMDB supplied. Only those are locked, overwritten by a refresh or cleared.
+- `items.typed_fields jsonb null`: what a person had typed in a field TMDB's value has taken over. It is put back when that value is cleared or withdrawn, or the film is unlinked.
 - Extension `pg_trgm`. No trigram index: the planner did not use one for a search within a topic.
 
 ## Review focus
@@ -63,7 +64,7 @@
 ### Task 4: Adding and linking films
 - [x] `GET /t/[slug]/suggest/tmdb?q=`: only for topics with the source; leaves out films already in the topic; returns `{ results, problem }`. At most 40 searches per person per 10 seconds.
 - [x] `addFromTmdb(db, userId, topicId, tmdbId, opts)`: fetch outside any transaction; then, under a lock, reuse the linked item, ask about hand-typed items with the same name key, or create. New items take TMDB's title.
-- [x] `linkItem` and `unlinkItem`: linking keeps the item's name, rankings and notes and fills year, director and poster. If the film is already on another item, say which and change nothing. Unlinking keeps year and director as editable values and drops the poster. Same permission as editing an item.
+- [x] `linkItem` and `unlinkItem`: linking keeps the item's name, rankings and notes and fills year, director and poster. If the film is already on another item, say which and change nothing. Unlinking puts back a typed year or director, keeps TMDB's where none was typed, and drops the poster. Same permission as editing an item.
 - [x] Editing a linked item cannot change year or director, on the server too. The name stays editable.
 - [x] Fix: saving for later while the item is deleted gives "No such item." (404), not "Internal Error". Reproduce it with a test first.
 
@@ -76,7 +77,7 @@
 - [x] Browser tests: add a film from TMDB and rank it; add by hand while TMDB is down; link an existing film.
 
 ### Task 6: Keeping within six months
-- [x] `refreshFilms(db, tmdb | null, now)`: items not refreshed for 150 days are fetched again, one at a time, stopping early on refused or busy. Then anything over 175 days old is unlinked and loses poster, original title, and the year and director TMDB supplied. The name, rankings and notes stay.
+- [x] `refreshFilms(db, tmdb | null, now)`: items not refreshed for 150 days are fetched again, one at a time, stopping early on refused or busy. Then anything over 175 days old is unlinked and loses poster, original title, and the year and director TMDB supplied; typed ones come back. The name, rankings and notes stay.
 - [x] A film TMDB no longer has: leave it until the 175-day rule clears it.
 - [x] Runs shortly after start and daily, under a try-lock so only one instance works. It never delays startup or `/healthz`, and stops cleanly at shutdown.
 - [x] Tests with a set clock: day 149, 151 and 176; no key; TMDB failing; one bad film doesn't block the rest.

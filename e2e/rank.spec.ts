@@ -194,6 +194,9 @@ test('the whole flow works by keyboard', async ({ page, user }) => {
 		await page.keyboard.press('Enter');
 		await tabTo('textbox', 'Name');
 		await page.keyboard.type(name);
+		// The first Enter is quicker than the suggestions, so it only moves on; the next adds.
+		await page.keyboard.press('Enter');
+		await expect(page.getByLabel('City')).toBeFocused();
 		await page.keyboard.press('Enter');
 		await expect(question(page, 'How was it?')).toBeVisible();
 		await tabTo('button', 'Liked it');

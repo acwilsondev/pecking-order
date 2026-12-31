@@ -25,7 +25,8 @@ const LONGEST_QUERY = 200;
 export const ownSearches = createLimiter({ max: 60, windowMs: 10_000 });
 /**
  * Each search reads every name in the topic, so one person gets two database connections at a
- * time and the others stay free for everyone's pages and the health check.
+ * time and the others stay free for everyone's pages and the health check. A search can briefly
+ * use two connections, so that is up to four of them.
  */
 export const ownSearchGate = createGate({ running: 2, waiting: 10 });
 
