@@ -92,7 +92,7 @@ test('offers an item somebody already added, or adds a new one', async ({ page, 
 	await expectPhoneFriendly(page);
 	await shot(page, '08-is-it-this-one');
 	await page.getByRole('button', { name: 'Yes, Thai Garden' }).click();
-	await feel(page, 'It was fine');
+	await feel(page, 'Neutral');
 	await expect(page.getByTestId('placed')).toContainText('#1 of 1');
 	expect(await app.db.select().from(items)).toHaveLength(1);
 	expect((await app.db.select().from(rankings))[0]?.userId).toBe(user.id);

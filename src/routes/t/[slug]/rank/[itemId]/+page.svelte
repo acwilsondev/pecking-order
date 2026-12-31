@@ -14,7 +14,7 @@
 
 	const feelings: [Bucket, string][] = [
 		['liked', 'Liked it'],
-		['fine', 'It was fine'],
+		['fine', 'Neutral'],
 		['disliked', "Didn't like it"]
 	];
 
