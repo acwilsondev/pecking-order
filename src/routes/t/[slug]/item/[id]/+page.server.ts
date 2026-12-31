@@ -1,6 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { topicPath } from '#lib/paths.ts';
 import { getDb } from '#lib/server/db/app.ts';
+import { canSearch, linkItem, searches, searchFilms, unlinkItem } from '#lib/server/films.ts';
 import { attempt, requireUser, text } from '#lib/server/http.ts';
 import { deleteItem, updateItem, usedByOthers } from '#lib/server/items.ts';
 import { itemOf, topicOr404 } from '#lib/server/pages.ts';
@@ -11,6 +12,7 @@ import {
 	updateRankingDetails
 } from '#lib/server/rankings.ts';
 import { addWant, removeWant, wantList } from '#lib/server/wants.ts';
+import type { Film } from '#lib/server/tmdb.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
@@ -35,7 +37,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		others: await Promise.all(
 			others.map(async (person) => ({ person, entry: (await entryOf(person.id))! }))
 		),
-		canDelete
+		canDelete,
+		canFind: !item.source && (await canSearch(db, topic))
 	};
 };
 
@@ -85,6 +88,30 @@ export const actions: Actions = {
 				)
 			});
 			return { done: 'Saved.' };
+		});
+	},
+	find: async (event): Promise<{ query: string; found: Film[]; problem: string | null }> => {
+		const { user, topic, form } = await context(event);
+		const query = text(form, 'query');
+		if (!(await canSearch(getDb(), topic))) return { query, found: [], problem: null };
+		if (!searches.attempt(user.id)) {
+			return { query, found: [], problem: 'Too many searches. Wait a few seconds.' };
+		}
+		const { results, problem } = await searchFilms(getDb(), query);
+		return { query, found: results, problem };
+	},
+	link: async (event) => {
+		const { item, form } = await context(event);
+		return attempt(async () => {
+			await linkItem(getDb(), item.id, Number(text(form, 'tmdbId')));
+			return { done: 'Linked to TMDB.' };
+		});
+	},
+	unlink: async (event) => {
+		const { item } = await context(event);
+		return attempt(async () => {
+			await unlinkItem(getDb(), item.id);
+			return { done: 'Unlinked from TMDB.' };
 		});
 	},
 	delete: async (event) => {

@@ -9,7 +9,7 @@ import {
 	type Item,
 	type User
 } from './db/schema.ts';
-import { fieldValue as storedValue } from '../format.ts';
+import { fieldValue as storedValue, fromTmdb } from '../format.ts';
 import { Forbidden, InputError, NotFound } from './errors.ts';
 import { cleanText, isId } from './input.ts';
 import { lockTopic, renumber } from './lists.ts';
@@ -105,17 +105,32 @@ export async function updateItem(
 	const topic = await getTopic(db, item.topicId);
 	assertOpen(topic);
 	const name = cleanText(input.name, 'The name', 200);
-	const fields = mergeFields(topic.fields, input.fields, item.fields);
-	const [updated] = await db.transaction(async (tx) => {
+	return db.transaction(async (tx) => {
 		await assertStillOpen(tx, topic.id);
-		return tx
+		// Held, so that a link or a refresh can't change the fields between reading and writing.
+		const [stored] = await tx.select().from(items).where(eq(items.id, item.id)).for('update');
+		if (!stored) throw new NotFound('No such item.');
+		assertSourceFieldsKept(input.fields, stored);
+		const fields = mergeFields(topic.fields, input.fields, stored.fields);
+		const [updated] = await tx
 			.update(items)
 			.set({ name, nameKey: nameKey(name), fields })
 			.where(eq(items.id, item.id))
 			.returning();
+		return updated!;
 	});
-	if (!updated) throw new NotFound('No such item.');
-	return updated;
+}
+
+/** What TMDB supplied can't be edited: a refresh would overwrite it. */
+function assertSourceFieldsKept(input: RawFields, stored: Item): void {
+	const supplied = stored.sourceFields ?? [];
+	for (const key of supplied) {
+		const typed = Object.hasOwn(input, key) ? input[key] : undefined;
+		if (typed === undefined) continue;
+		if (String(typed).trim() !== String(storedValue(stored.fields, key) ?? '')) {
+			throw new InputError(`${fromTmdb(supplied)} Unlink the film to change it.`);
+		}
+	}
 }
 
 /** Whether somebody other than `userId` has ranked or saved the item. */

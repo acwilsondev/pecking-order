@@ -2,7 +2,7 @@ const WINDOW_MS = 15 * 60_000;
 const SWEEP_MS = 60_000;
 
 /**
- * Counts tries per key over 15 minutes, in memory, holding at most `maxKeys` keys. A try is
+ * Counts tries per key over 15 minutes (or `windowMs`), in memory, holding at most `maxKeys` keys. A try is
  * counted before the password is checked, so parallel guesses can't slip past.
  *
  * When it is full, a new key takes the place of the one with the fewest tries. A key at its
@@ -12,15 +12,17 @@ const SWEEP_MS = 60_000;
 export function createLimiter({
 	max,
 	maxKeys = 10_000,
+	windowMs = WINDOW_MS,
 	now = Date.now
 }: {
 	max: number;
+	windowMs?: number;
 	maxKeys?: number;
 	now?: () => number;
 }) {
 	const tries = new Map<string, number[]>();
 	let swept = now();
-	const recent = (key: string) => (tries.get(key) ?? []).filter((at) => now() - at < WINDOW_MS);
+	const recent = (key: string) => (tries.get(key) ?? []).filter((at) => now() - at < windowMs);
 
 	function sweep() {
 		swept = now();

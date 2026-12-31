@@ -1,6 +1,7 @@
 import { and, desc, eq } from 'drizzle-orm';
 import type { Db } from './db/index.ts';
 import { items, rankings, wants, type Item } from './db/schema.ts';
+import { NotFound } from './errors.ts';
 import { getItem } from './items.ts';
 import { lockList } from './lists.ts';
 import { assertOpen, assertStillOpen, getTopic } from './topics.ts';
@@ -12,6 +13,13 @@ export async function addWant(db: Db, userId: string, itemId: string): Promise<v
 	await db.transaction(async (tx) => {
 		await lockList(tx, item.topicId, userId);
 		await assertStillOpen(tx, item.topicId);
+		// It may have been deleted since it was looked up. The lock waits for a delete under way.
+		const [still] = await tx
+			.select({ id: items.id })
+			.from(items)
+			.where(eq(items.id, item.id))
+			.for('key share');
+		if (!still) throw new NotFound('No such item.');
 		const [ranked] = await tx
 			.select({ id: rankings.id })
 			.from(rankings)

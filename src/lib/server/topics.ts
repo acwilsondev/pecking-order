@@ -1,4 +1,5 @@
 import { asc, eq } from 'drizzle-orm';
+import { getConnection } from './connections.ts';
 import type { Db } from './db/index.ts';
 import { topics, type FieldDef, type Topic } from './db/schema.ts';
 import { InputError, NotFound } from './errors.ts';
@@ -11,9 +12,17 @@ export type TopicInput = {
 	wantLabel: string;
 	/** Fields that already exist carry their key; new ones get one from their label. */
 	fields: { key?: string; label: string; type: FieldDef['type'] }[];
+	/** Left out, the topic keeps the source it has. */
+	source?: Topic['source'];
 };
 
 const MAX_FIELDS = 8;
+
+/** The fields a film's details are kept in, under the topic's own field keys. */
+export const SOURCE_FIELDS: FieldDef[] = [
+	{ key: 'year', label: 'Year', type: 'number' },
+	{ key: 'director', label: 'Director', type: 'text' }
+];
 
 const slugify = (text: string, fallback: string) =>
 	text
@@ -75,6 +84,27 @@ function cleanFields(input: TopicInput['fields'], existing: FieldDef[]): FieldDe
 	});
 }
 
+/** A topic with a source keeps its source's fields; turning the source on adds them. */
+function withSourceFields(fields: FieldDef[], turningOn: boolean): FieldDef[] {
+	const missing = SOURCE_FIELDS.filter((wanted) => !fields.some((f) => f.key === wanted.key));
+	if (!missing.length) return fields;
+	if (!turningOn) {
+		const names = missing.map((f) => f.label).join(' and ');
+		throw new InputError(`${names} can’t be removed while the source is TMDB.`);
+	}
+	if (fields.length + missing.length > MAX_FIELDS) {
+		throw new InputError(
+			`TMDB needs fields for Year and Director, and a topic can have ${MAX_FIELDS} at most. Remove a field first.`
+		);
+	}
+	for (const { label } of missing) {
+		if (fields.some((f) => f.label.toLowerCase() === label.toLowerCase())) {
+			throw new InputError(`TMDB needs its own ${label} field. Rename the one you have first.`);
+		}
+	}
+	return [...fields, ...missing];
+}
+
 export async function saveTopic(db: Db, input: TopicInput, id?: string): Promise<Topic> {
 	const existing = id ? await getTopic(db, id) : undefined;
 	const values = {
@@ -82,8 +112,16 @@ export async function saveTopic(db: Db, input: TopicInput, id?: string): Promise
 		icon: cleanText(input.icon, 'The icon', 8),
 		doneLabel: cleanText(input.doneLabel, 'The ranked list name', 40),
 		wantLabel: cleanText(input.wantLabel, 'The want list name', 40),
-		fields: cleanFields(input.fields, existing?.fields ?? [])
+		fields: cleanFields(input.fields, existing?.fields ?? []),
+		source: input.source === undefined ? (existing?.source ?? null) : input.source
 	};
+	if (values.source) {
+		const turningOn = !existing?.source;
+		if (turningOn && !(await getConnection(db))) {
+			throw new InputError('Add a TMDB key under Admin → Connections first.');
+		}
+		values.fields = withSourceFields(values.fields, turningOn);
+	}
 
 	if (existing) {
 		const [updated] = await db

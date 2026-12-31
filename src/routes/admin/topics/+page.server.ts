@@ -1,3 +1,4 @@
+import { getConnection } from '#lib/server/connections.ts';
 import { getDb } from '#lib/server/db/app.ts';
 import { attempt, requireAdmin, text } from '#lib/server/http.ts';
 import { listTopics, saveTopic, setTopicArchived, type TopicInput } from '#lib/server/topics.ts';
@@ -5,7 +6,10 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	requireAdmin(locals);
-	return { topics: await listTopics(getDb(), { includeArchived: true }) };
+	return {
+		topics: await listTopics(getDb(), { includeArchived: true }),
+		tmdbReady: Boolean(await getConnection(getDb()))
+	};
 };
 
 /** A field row left blank is no field, which is also how one is removed. */
@@ -25,7 +29,8 @@ function topicInput(form: FormData): TopicInput {
 		icon: text(form, 'icon'),
 		doneLabel: text(form, 'doneLabel'),
 		wantLabel: text(form, 'wantLabel'),
-		fields
+		fields,
+		source: form.has('source') ? (text(form, 'source') === 'tmdb' ? 'tmdb' : null) : undefined
 	};
 }
 

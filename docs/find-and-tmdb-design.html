@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Find instead of retype, with TMDB: design</title><style>
+/* Light colors, then dark ones. The page follows the light or dark theme of the device. */
+:root{color-scheme:light dark;--bg:#f5f5f7;--box:#fff;--text:#1d1d1f;--soft:#3a3a3c;--muted:#6e6e73;--line:#e5e5ea;--quiet:#f2f2f7;--shot:#fafafa;--green:#2e8b57;--green-text:#1f6b40;--green-bg:#eaf6ee}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--box:#1c1c1e;--text:#f5f5f7;--soft:#c7c7cc;--muted:#98989d;--line:#38383a;--quiet:#2c2c2e;--shot:#2c2c2e;--green:#3fb950;--green-text:#56d364;--green-bg:#12261e}}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.45 -apple-system,system-ui,sans-serif;color:var(--text);background:var(--bg)}
+main{max-width:560px;overflow-wrap:anywhere;margin:0 auto;padding:16px 14px 48px}
+h1{font-size:23px;line-height:1.25;margin:4px 0 8px}
+.lede{margin:0 0 14px;color:var(--soft)}
+.lede b,.how b,.pick b{color:var(--green-text)}
+.how{background:var(--box);border-radius:14px;padding:12px 14px;margin-bottom:18px;border:2px solid var(--green)}
+.group{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:26px 4px 8px}
+.d{background:var(--box);border-radius:16px;padding:14px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.q{font-size:19px;font-weight:700;line-height:1.3;margin:0 0 10px;display:flex;align-items:flex-start}
+.q>span:last-child{flex:1;min-width:0}
+.n{flex:none;background:var(--text);color:var(--box);font-weight:700;border-radius:999px;min-width:30px;height:30px;line-height:30px;text-align:center;margin-right:8px;font-size:16px}
+figure{margin:0 0 10px}
+figure img,figure svg{width:100%;height:auto;border-radius:10px;border:1px solid var(--line);display:block;background:var(--shot)}
+figcaption{font-size:14px;color:var(--muted);margin-top:4px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pick{background:var(--green-bg);border-left:5px solid var(--green);border-radius:10px;padding:10px 12px;margin-top:4px}
+.why{font-size:15px;color:var(--soft);margin-top:4px}
+.d>.why{margin:0 0 10px}
+.alt{font-size:15px;color:var(--muted);margin:8px 0 0;padding-left:18px}
+.alt li{margin:2px 0}
+.noshot{font-size:14px;color:var(--muted);background:var(--quiet);border-radius:10px;padding:8px 10px;margin-bottom:10px}
+.end{background:var(--box);border-radius:14px;padding:14px;margin-top:22px}
+</style><style>
+h2{font-size:19px;margin:0 0 8px}.d ul{margin:6px 0;padding-left:20px}.d li{margin:5px 0}.d p{margin:6px 0}
+.ph{border:1px solid var(--line);border-radius:14px;background:var(--quiet);padding:12px;margin:10px 0;font-size:15px}
+.ph .t{font-weight:700;font-size:17px;margin-bottom:8px}.row{display:flex;gap:8px;align-items:center;background:var(--box);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0}
+.row span:nth-child(2){flex:1;min-width:0}.row small{display:block;color:var(--muted)}.s{font-weight:700;color:var(--green-text)}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}.vs .row{display:block;padding:18px 8px;font-weight:700}.c{text-align:center;color:var(--muted);font-size:14px}
+</style><style>.in{background:var(--box);border:2px solid var(--green);border-radius:10px;padding:8px 10px;margin:6px 0}.lab{font-size:13px;color:var(--muted);margin:10px 2px 2px}.btn{display:inline-block;border:1px solid var(--line);background:var(--box);border-radius:9px;padding:6px 12px;margin:4px 6px 0 0;font-weight:600}</style></head><body><main>
+<h1>Find instead of retype, with movies from TMDB</h1>
+<p class="lede">One search box for adding things: it suggests what's already in the app and, for movies, what's on TMDB.</p>
+<div class="group">What people see</div>
+<section class="d"><h2>Adding a movie</h2><p>Start typing and pick. Year and director fill themselves in, and you go straight to ranking or save it for later.</p>
+<div class="ph"><div class="t">Add to Movies</div><div class="in">dune</div>
+<div class="lab">Already here</div><div class="row"><svg viewBox="0 0 40 60" width="34" height="51" aria-hidden="true" style="flex:none;border-radius:5px;background:#8a6d3b"></svg><span>Dune<small>2021 · Denis Villeneuve</small></span><span class="s">Your #3</span></div>
+<div class="lab">From TMDB</div><div class="row"><svg viewBox="0 0 40 60" width="34" height="51" aria-hidden="true" style="flex:none;border-radius:5px;background:#a5672a"></svg><span>Dune: Part Two<small>2024</small></span></div><div class="row"><svg viewBox="0 0 40 60" width="34" height="51" aria-hidden="true" style="flex:none;border-radius:5px;background:#4b5d78"></svg><span>Dune<small>1984</small></span></div>
+<div class="c">Can't find it? Add "dune" by hand</div></div></section>
+<section class="d"><h2>Every other topic</h2><p>The same box, with suggestions from the app only. It forgives typos, so "joes piza" finds "Joe's Pizza". It also shows when something is already on your list.</p></section>
+<section class="d"><h2>Setting it up, all in Admin</h2><p>A new <b>Admin → Connections</b> page. No server settings, no restart.</p>
+<div class="ph"><div class="t">The Movie Database (TMDB)</div><div class="in">Paste your API key</div><span class="btn">Check and save</span><div class="c" style="text-align:left;margin-top:8px">Afterwards: Connected, key ending in 4f2a · Replace · Remove</div></div>
+<ul><li>The app tries the key with TMDB before saving, so a wrong one is refused on the spot.</li><li>Once saved, the full key is never shown again, even to admins.</li><li>Then, on the Movies topic, choose <b>Source: TMDB</b>. Without a key, that choice is greyed out and points to Connections.</li></ul></section>
+<section class="d"><h2>Posters, and films you already added</h2><p>Posters show in search, lists and matchups. Films already in the app get a <b>Find on TMDB</b> button, which links them and keeps their rankings and notes.</p></section>
+<div class="group">How it works</div>
+<section class="d"><h2>Movies aren't hard-coded</h2><p>Source is a setting any topic can have, and TMDB is the first one. Ranking, scores, lists and comparing don't change. Books or games could plug in later without reworking topics.</p></section>
+<section class="d"><h2>Where the key lives</h2><p>In the app's database. Only the server uses it, so it never reaches a browser after you save it.</p><p><b>The trade-off:</b> it's stored readable there, so it's also in your database backups, so keep backups private or encrypted. Encrypting the key separately would need another secret on the server, which this design avoids. The key gives access to movie data, and you can replace it at any time.</p></section>
+<section class="d"><h2>TMDB's rules</h2><ul><li><b>Six months:</b> <a href="https://www.themoviedb.org/api-terms-of-use">its terms</a> don't allow keeping its data longer than that, so the app refreshes each film about every 5 months in the background.</li><li><b>Credit:</b> an About page carries TMDB's logo and required notice.</li><li><b>Free for non-commercial use.</b> Everyone who hosts the app uses their own key.</li></ul></section>
+<section class="d"><h2>When something goes wrong</h2><ul><li><b>TMDB is down or slow:</b> your own suggestions still work, and you can add a film by hand and link it later.</li><li><b>The key stops working:</b> Connections says so. Lists and rankings keep working.</li><li><b>The key is removed, or refreshing keeps failing:</b> before six months are up, the app clears the poster, year and director it got from TMDB, and nothing you typed: a year or director of yours that TMDB's had replaced comes back. It keeps the title, your ranking and your notes.</li></ul></section>
+<div class="group">Decisions</div>
+<section class="d"><h2>Details</h2><ul><li><b>Movies only.</b> TV can be its own topic later.</li><li><b>One TMDB film is one item.</b> Picking a film someone already added uses theirs, so you and others always share it.</li><li><b>Year and director from TMDB are locked</b> on linked films, because each refresh would overwrite edits. Unlinking makes them editable and puts back what you had typed. Where TMDB has none, you can type your own, which stays yours until TMDB has one.</li><li><b>Posters load straight from TMDB's image server,</b> so viewers' browsers contact it. The alternative is storing copies on the server, which takes space and must also follow the six-month rule.</li><li><b>What you type in Movies is sent to TMDB</b> by your server, without your name or account.</li><li><b>Titles are in English,</b> with the original title shown when it differs.</li><li><b>Keeping the title</b> after TMDB data expires is a reading of its terms, which don't cover that case. Without it, your ranking would have nothing to name.</li></ul></section>
+<section class="d"><h2>Also included</h2><p>The fix for the "Internal Error" page you get when you save something for later just as someone else deletes it.</p></section>
+<section class="d"><h2>Not included</h2><p>Merging duplicates (the next epic), TV shows, cast and streaming info, TMDB ratings, importing a TMDB or Letterboxd list, and other sources.</p></section>
+</main></body></html>

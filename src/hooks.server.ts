@@ -1,18 +1,29 @@
-import { error, redirect } from '@sveltejs/kit';
+import { error, json, redirect } from '@sveltejs/kit';
 import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import { clearSessionCookie, SESSION_COOKIE, setSessionCookie } from '#lib/server/auth/cookie.ts';
 import { validateSession } from '#lib/server/auth/session.ts';
 import { proxyWarning, readConfig } from '#lib/server/config.ts';
 import { closeDb, getDb } from '#lib/server/db/app.ts';
-import { runMigrations } from '#lib/server/db/migrate.ts';
+import { missingExtension, runMigrations } from '#lib/server/db/migrate.ts';
 import { describeError } from '#lib/server/log.ts';
+import { startRefreshJob } from '#lib/server/refresh-job.ts';
 
 export const init: ServerInit = async () => {
-	await runMigrations(readConfig().databaseUrl);
+	try {
+		await runMigrations(readConfig().databaseUrl);
+	} catch (error) {
+		const line = missingExtension(error);
+		if (!line) throw error;
+		// Thrown on, it would print a stack trace that buries this.
+		console.error(line);
+		process.exit(1);
+	}
 	const warning = proxyWarning();
 	if (warning) console.warn(warning);
+	// Runs on its own timer, so neither startup nor /healthz waits for TMDB.
+	const refreshing = startRefreshJob(getDb());
 	// The server has stopped listening; open connections would keep the process alive.
-	process.once('sveltekit:shutdown', () => void closeDb());
+	process.once('sveltekit:shutdown', () => void refreshing.stop().finally(closeDb));
 };
 
 // SvelteKit would print the error whole, parameters and all.
@@ -22,6 +33,8 @@ export const handleError: HandleServerError = ({ kind, error: thrown, event }) =
 };
 
 const PUBLIC = /^\/(login|setup|healthz|auth\/.*)\/?$/;
+// Asked by a script, which needs a status rather than the sign-in page.
+const ASKED_BY_SCRIPT = /^\/t\/[^/]+\/suggest(\/|$)/;
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const { pathname } = event.url;
@@ -35,6 +48,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (token && user) setSessionCookie(event.cookies, token);
 	else if (token) clearSessionCookie(event.cookies);
 
+	if (!user && ASKED_BY_SCRIPT.test(pathname)) {
+		return json({ message: 'Sign in first.' }, { status: 401 });
+	}
 	if (!user && !PUBLIC.test(pathname)) redirect(303, '/login');
 	if (/^\/admin(\/|$)/.test(pathname) && !user?.isAdmin) error(403, 'Only an admin can see this.');
 

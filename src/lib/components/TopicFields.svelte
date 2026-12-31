@@ -1,7 +1,9 @@
 <script lang="ts">
 	import type { Topic } from '#lib/server/db/schema.ts';
 
-	let { topic }: { topic?: Topic } = $props();
+	let { topic, tmdbReady }: { topic?: Topic; tmdbReady: boolean } = $props();
+	// Already on, it stays choosable without a key: a disabled choice would not be sent back.
+	const tmdbAllowed = $derived(tmdbReady || topic?.source === 'tmdb');
 
 	// The existing fields and a few empty rows; saving again offers more, up to eight.
 	const rows = $derived(Math.min(8, (topic?.fields.length ?? 0) + (topic ? 2 : 3)));
@@ -35,6 +37,20 @@
 		value={topic?.wantLabel ?? ''}
 	/>
 </label>
+<label>
+	Source
+	<select name="source">
+		<option value="" selected={!topic?.source}>None</option>
+		<option value="tmdb" selected={topic?.source === 'tmdb'} disabled={!tmdbAllowed}>TMDB</option>
+	</select>
+</label>
+{#if !tmdbReady}
+	<p class="muted">
+		TMDB needs a key. <a class="link" href="/admin/connections">Set it up under Connections</a>
+	</p>
+{:else}
+	<p class="muted">With TMDB, films can be picked from a search, and get Year and Director.</p>
+{/if}
 <p class="muted">Extra fields, such as city or year. Clear a name to remove the field.</p>
 {#each { length: rows }, i (i)}
 	{const field = $derived(topic?.fields[i])}

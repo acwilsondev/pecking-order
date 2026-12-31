@@ -4,4 +4,5 @@
 <ul class="plain">
 	<li><a class="button" href="/admin/topics">Topics</a></li>
 	<li><a class="button" href="/admin/users">People</a></li>
+	<li><a class="button" href="/admin/connections">Connections</a></li>
 </ul>

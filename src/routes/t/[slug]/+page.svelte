@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import Filters from '#lib/components/Filters.svelte';
 	import Message from '#lib/components/Message.svelte';
+	import Poster from '#lib/components/Poster.svelte';
 	import RankedList from '#lib/components/RankedList.svelte';
 	import { formatScore, subtitle } from '#lib/format.ts';
 
@@ -9,6 +10,7 @@
 
 	const base = $derived(`/t/${data.topic.slug}`);
 	const open = $derived(!data.topic.archived);
+	const posters = $derived(data.topic.source === 'tmdb');
 	const tabs = $derived([
 		['done', data.topic.doneLabel],
 		['want', data.topic.wantLabel],
@@ -45,7 +47,7 @@
 {#if data.tab === 'done' && data.ranked}
 	<Filters filters={data.filters} tab="done" />
 	{#if data.ranked.length}
-		<RankedList entries={data.ranked} fields={data.topic.fields} slug={data.topic.slug} />
+		<RankedList entries={data.ranked} fields={data.topic.fields} slug={data.topic.slug} {posters} />
 	{:else if data.total}
 		<p class="empty">Nothing matches. Set a filter back to All.</p>
 	{:else}
@@ -59,8 +61,13 @@
 		<ul class="plain" data-testid="wanted">
 			{#each data.wanted as item (item.id)}
 				<li class="card">
-					<a class="link name" href="{base}/item/{item.id}">{item.name}</a>
-					<small class="muted">{subtitle(data.topic.fields, item.fields)}</small>
+					<div class="wanted">
+						{#if posters}<Poster path={item.posterPath} />{/if}
+						<div class="grow">
+							<a class="link name" href="{base}/item/{item.id}">{item.name}</a>
+							<small class="muted">{subtitle(data.topic.fields, item.fields)}</small>
+						</div>
+					</div>
 					{#if open}
 						<div class="row">
 							<a class="button primary" href="{base}/rank/{item.id}" aria-label="Rank {item.name}">
@@ -106,7 +113,12 @@
 					<tbody>
 						{#each data.shared as { item, a, b } (item.id)}
 							<tr>
-								<th scope="row"><a class="link" href="{base}/item/{item.id}">{item.name}</a></th>
+								<th scope="row">
+									<a class="link" href="{base}/item/{item.id}">
+										{#if posters}<Poster path={item.posterPath} width={32} />{/if}
+										{item.name}
+									</a>
+								</th>
 								{#each [a, b] as entry, i (i)}
 									<td>
 										#{entry.rank}
@@ -123,7 +135,12 @@
 				<p class="empty">Nothing in common yet. Rank something from their list below.</p>
 			{/if}
 			<h2>{data.person.displayName}'s list</h2>
-			<RankedList entries={data.theirs} fields={data.topic.fields} slug={data.topic.slug} />
+			<RankedList
+				entries={data.theirs}
+				fields={data.topic.fields}
+				slug={data.topic.slug}
+				{posters}
+			/>
 		{:else}
 			<p class="empty">Pick someone to see their list next to yours.</p>
 		{/if}
@@ -162,6 +179,16 @@
 		font-weight: 700;
 		padding: 0;
 		color: var(--text);
+	}
+
+	.wanted {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+
+	th a {
+		gap: 8px;
 	}
 
 	li .row {

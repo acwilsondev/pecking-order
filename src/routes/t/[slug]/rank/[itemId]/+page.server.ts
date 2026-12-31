@@ -19,7 +19,8 @@ import type { Actions, PageServerLoad } from './$types';
 const card = (topic: Topic, item: Item) => ({
 	id: item.id,
 	name: item.name,
-	subtitle: subtitle(topic.fields, item.fields)
+	subtitle: subtitle(topic.fields, item.fields),
+	posterPath: item.posterPath
 });
 
 export const load: PageServerLoad = async ({ locals, params }) => {
@@ -33,7 +34,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		)
 	);
 	return {
-		topic: { slug: topic.slug, name: topic.name },
+		topic: { slug: topic.slug, name: topic.name, posters: topic.source === 'tmdb' },
 		item: card(topic, item),
 		orders: { liked: liked!, fine: fine!, disliked: disliked! }
 	};

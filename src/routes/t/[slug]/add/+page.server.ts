@@ -2,7 +2,8 @@ import { redirect } from '@sveltejs/kit';
 import { subtitle } from '#lib/format.ts';
 import { topicPath } from '#lib/paths.ts';
 import { getDb } from '#lib/server/db/app.ts';
-import type { Topic } from '#lib/server/db/schema.ts';
+import type { Item, Topic } from '#lib/server/db/schema.ts';
+import { addFromTmdb, canSearch, linkItem } from '#lib/server/films.ts';
 import { attempt, requireUser, text } from '#lib/server/http.ts';
 import { createItem } from '#lib/server/items.ts';
 import { itemOf, topicOr404 } from '#lib/server/pages.ts';
@@ -14,8 +15,16 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	requireUser(locals);
 	const topic = await topicOr404(getDb(), params.slug);
 	if (topic.archived) redirect(303, topicPath(topic.slug));
-	return { topic };
+	return { topic, tmdb: await canSearch(getDb(), topic) };
 };
+
+const cards = (topic: Topic, matches: Item[]) =>
+	matches.map((item) => ({
+		id: item.id,
+		name: item.name,
+		subtitle: subtitle(topic.fields, item.fields),
+		posterPath: item.posterPath
+	}));
 
 /** Where to go once the item is settled: rank it now, or keep it for later. */
 async function proceed(userId: string, topic: Topic, itemId: string, intent: string) {
@@ -38,12 +47,28 @@ export const actions: Actions = {
 		const fields = Object.fromEntries(
 			topic.fields.map((def) => [def.key, text(form, `field.${def.key}`)])
 		);
-		const typed = { name, fields, intent };
+		const typed = { name, fields, intent, tmdbId: null as string | null };
 
 		// Back from "Is it this one?": the form again, with what was typed.
 		if (form.has('back')) return { ...typed, matches: null };
 
 		return attempt(async () => {
+			const tmdbId = text(form, 'tmdbId');
+			if (tmdbId) {
+				// The browser sends which film; what it is comes from TMDB.
+				const linkTo = text(form, 'linkTo');
+				if (linkTo) {
+					const item = await itemOf(getDb(), topic, linkTo);
+					await linkItem(getDb(), item.id, Number(tmdbId));
+					return proceed(user.id, topic, item.id, intent);
+				}
+				const result = await addFromTmdb(getDb(), user.id, topic.id, Number(tmdbId), {
+					confirmedNew: form.has('confirmedNew')
+				});
+				if (result.kind !== 'ask') return proceed(user.id, topic, result.item.id, intent);
+				return { ...typed, tmdbId, matches: cards(topic, result.matches) };
+			}
+
 			const chosen = text(form, 'itemId');
 			if (chosen) {
 				const item = await itemOf(getDb(), topic, chosen);
@@ -56,14 +81,7 @@ export const actions: Actions = {
 				confirmedNew: form.has('confirmedNew')
 			});
 			if (result.kind === 'created') return proceed(user.id, topic, result.item.id, intent);
-			return {
-				...typed,
-				matches: result.matches.map((item) => ({
-					id: item.id,
-					name: item.name,
-					subtitle: subtitle(topic.fields, item.fields)
-				}))
-			};
+			return { ...typed, matches: cards(topic, result.matches) };
 		}, typed);
 	}
 };

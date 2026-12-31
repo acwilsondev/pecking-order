@@ -51,7 +51,17 @@ export const topics = pgTable('topics', {
 	wantLabel: text('want_label').notNull(),
 	fields: jsonb('fields').$type<FieldDef[]>().notNull().default([]),
 	archived: boolean('archived').notNull().default(false),
+	/** Where new items can come from, besides typing them. */
+	source: text('source', { enum: ['tmdb'] }),
 	createdAt: createdAt()
+});
+
+export const connections = pgTable('connections', {
+	provider: text('provider').primaryKey(),
+	apiKey: text('api_key').notNull(),
+	status: text('status', { enum: ['ok', 'refused', 'unreachable'] }).notNull(),
+	checkedAt: timestamp('checked_at', { withTimezone: true }),
+	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 });
 
 export const items = pgTable(
@@ -67,9 +77,22 @@ export const items = pgTable(
 		createdBy: uuid('created_by')
 			.notNull()
 			.references(() => users.id),
-		createdAt: createdAt()
+		createdAt: createdAt(),
+		/** Set while the item is linked to a film or the like elsewhere. */
+		source: text('source', { enum: ['tmdb'] }),
+		sourceId: text('source_id'),
+		posterPath: text('poster_path'),
+		originalTitle: text('original_title'),
+		refreshedAt: timestamp('refreshed_at', { withTimezone: true }),
+		/** Which extra fields hold what the source supplied; the others are a person's. */
+		sourceFields: text('source_fields').array(),
+		/** What a person had typed in a field TMDB's value has taken over, to be put back. */
+		typedFields: jsonb('typed_fields').$type<FieldValues>()
 	},
-	(t) => [index('items_topic_name_key').on(t.topicId, t.nameKey)]
+	(t) => [
+		index('items_topic_name_key').on(t.topicId, t.nameKey),
+		unique('items_topic_source').on(t.topicId, t.source, t.sourceId)
+	]
 );
 
 const itemId = (column = 'item_id') =>

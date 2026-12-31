@@ -8,6 +8,8 @@ export default defineConfig({
 			{
 				test: {
 					name: 'db',
+					// Nothing in a test may reach the real TMDB: the default address leads nowhere.
+					env: { TMDB_TEST_BASE_URL: 'http://127.0.0.1:9' },
 					include: ['tests/db/**/*.test.ts'],
 					globalSetup: ['tests/support/pg-global.ts'],
 					testTimeout: 30_000,

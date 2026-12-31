@@ -2,13 +2,21 @@
 	import { enhance } from '$app/forms';
 	import DetailsFields from '#lib/components/DetailsFields.svelte';
 	import Message from '#lib/components/Message.svelte';
-	import { fieldValue, formatScore, subtitle } from '#lib/format.ts';
+	import Poster from '#lib/components/Poster.svelte';
+	import { fieldValue, formatScore, fromTmdb, subtitle } from '#lib/format.ts';
+	import type { Film } from '#lib/server/tmdb.ts';
 
 	let { data, form } = $props();
 
 	const base = $derived(`/t/${data.topic.slug}`);
 	const open = $derived(!data.topic.archived);
 	const fields = $derived(subtitle(data.topic.fields, data.item.fields));
+	const posters = $derived(data.topic.source === 'tmdb');
+	const linked = $derived(Boolean(data.item.source));
+	// What TMDB supplied is TMDB's; anything else stays editable.
+	const supplied = $derived(data.item.sourceFields ?? []);
+	type Found = { query: string; found: Film[]; problem: string | null };
+	const search = $derived(form && 'found' in form ? (form as Found) : null);
 	// Keeps what was typed on screen instead of resetting the form after saving.
 	const keep = () =>
 		enhance(
@@ -21,8 +29,16 @@
 <svelte:head><title>{data.item.name} · Pecking Order</title></svelte:head>
 
 <p><a class="link" href={base}>← {data.topic.name}</a></p>
-<h1>{data.item.name}</h1>
-{#if fields}<p class="muted" data-testid="fields">{fields}</p>{/if}
+<div class="title">
+	{#if posters}<Poster path={data.item.posterPath} width={92} />{/if}
+	<div class="grow">
+		<h1>{data.item.name}</h1>
+		{#if posters && data.item.originalTitle}
+			<p class="muted">{data.item.originalTitle}</p>
+		{/if}
+		{#if fields}<p class="muted" data-testid="fields">{fields}</p>{/if}
+	</div>
+</div>
 <Message {form} />
 
 {#if data.mine}
@@ -98,12 +114,71 @@
 							autocomplete="off"
 							inputmode={field.type === 'number' ? 'decimal' : 'text'}
 							value={fieldValue(data.item.fields, field.key) ?? ''}
+							disabled={supplied.includes(field.key)}
 						/>
 					</label>
 				{/each}
+				{#if supplied.length}
+					<p class="muted">{fromTmdb(supplied)}</p>
+				{/if}
 				<button>Save details</button>
 			</form>
 		</details>
+		{#if data.canFind}
+			<details open={Boolean(search)}>
+				<summary>Find on TMDB</summary>
+				<form method="post" action="?/find" class="stack" {@attach keep()}>
+					<label>
+						Search TMDB
+						<input
+							name="query"
+							autocomplete="off"
+							required
+							maxlength="400"
+							value={search?.query ?? data.item.name}
+						/>
+					</label>
+					<button>Search</button>
+				</form>
+				{#if search}
+					{#if search.problem}
+						<p class="muted">{search.problem}</p>
+					{:else if !search.found.length}
+						<p class="muted" role="status">No films found.</p>
+					{/if}
+					<form method="post" action="?/link" {@attach enhance()}>
+						<ul class="plain found" data-testid="found">
+							{#each search.found as film (film.tmdbId)}
+								<li>
+									<button class="entry" name="tmdbId" value={film.tmdbId}>
+										<Poster path={film.posterPath} />
+										<span class="grow">
+											<strong>{film.title}</strong>
+											<small>
+												{[film.year, film.originalTitle]
+													.filter((part) => part !== null)
+													.join(' · ')}
+											</small>
+										</span>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					</form>
+				{/if}
+			</details>
+		{:else if linked}
+			<details>
+				<summary>Unlink from TMDB</summary>
+				<p class="muted">
+					The poster goes. A year or director you had typed comes back; where you had typed none,
+					TMDB’s stays. You can change them again.
+				</p>
+				<form method="post" action="?/unlink" class="stack" {@attach enhance()}>
+					<button>Yes, unlink it</button>
+				</form>
+			</details>
+		{/if}
 		{#if data.canDelete}
 			<details>
 				<summary class="danger">Delete item</summary>
@@ -123,5 +198,29 @@
 
 	summary {
 		display: flex;
+	}
+
+	.title {
+		display: flex;
+		align-items: flex-start;
+		gap: 14px;
+		margin: 12px 0;
+	}
+
+	.title h1 {
+		margin-top: 0;
+	}
+
+	.title p {
+		margin: 0;
+	}
+
+	.found {
+		margin-top: 12px;
+	}
+
+	.found .entry {
+		width: 100%;
+		font-weight: 400;
 	}
 </style>
