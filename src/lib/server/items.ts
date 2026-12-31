@@ -9,11 +9,11 @@ import {
 	type Item,
 	type User
 } from './db/schema.ts';
-import { fieldValue as storedValue } from '../format.ts';
+import { fieldValue as storedValue, fromTmdb } from '../format.ts';
 import { Forbidden, InputError, NotFound } from './errors.ts';
 import { cleanText, isId } from './input.ts';
 import { lockTopic, renumber } from './lists.ts';
-import { assertOpen, assertStillOpen, getTopic, SOURCE_FIELDS } from './topics.ts';
+import { assertOpen, assertStillOpen, getTopic } from './topics.ts';
 
 export type RawFields = Record<string, string | number | undefined>;
 
@@ -110,7 +110,7 @@ export async function updateItem(
 		// Held, so that a link or a refresh can't change the fields between reading and writing.
 		const [stored] = await tx.select().from(items).where(eq(items.id, item.id)).for('update');
 		if (!stored) throw new NotFound('No such item.');
-		if (stored.source) assertSourceFieldsKept(input.fields, stored.fields);
+		assertSourceFieldsKept(input.fields, stored);
 		const fields = mergeFields(topic.fields, input.fields, stored.fields);
 		const [updated] = await tx
 			.update(items)
@@ -121,12 +121,14 @@ export async function updateItem(
 	});
 }
 
-/** A linked film's year and director are TMDB's: an edit would be overwritten by a refresh. */
-function assertSourceFieldsKept(input: RawFields, stored: FieldValues): void {
-	for (const { key } of SOURCE_FIELDS) {
+/** What TMDB supplied can't be edited: a refresh would overwrite it. */
+function assertSourceFieldsKept(input: RawFields, stored: Item): void {
+	const supplied = stored.sourceFields ?? [];
+	for (const key of supplied) {
 		const typed = Object.hasOwn(input, key) ? input[key] : undefined;
-		if (typed !== undefined && String(typed).trim() !== String(storedValue(stored, key) ?? '')) {
-			throw new InputError('Year and director come from TMDB. Unlink the film to change them.');
+		if (typed === undefined) continue;
+		if (String(typed).trim() !== String(storedValue(stored.fields, key) ?? '')) {
+			throw new InputError(`${fromTmdb(supplied)} Unlink the film to change it.`);
 		}
 	}
 }

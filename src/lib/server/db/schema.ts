@@ -83,7 +83,9 @@ export const items = pgTable(
 		sourceId: text('source_id'),
 		posterPath: text('poster_path'),
 		originalTitle: text('original_title'),
-		refreshedAt: timestamp('refreshed_at', { withTimezone: true })
+		refreshedAt: timestamp('refreshed_at', { withTimezone: true }),
+		/** Which extra fields hold what the source supplied; the others are a person's. */
+		sourceFields: text('source_fields').array()
 	},
 	(t) => [
 		index('items_topic_name_key').on(t.topicId, t.nameKey),

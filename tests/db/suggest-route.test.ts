@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeDb, getDb } from '#lib/server/db/app.ts';
 import type { User } from '#lib/server/db/schema.ts';
+import { searches } from '#lib/server/films.ts';
 import { createItem } from '#lib/server/items.ts';
 import { handle } from '../../src/hooks.server';
 import { GET } from '../../src/routes/t/[slug]/suggest/+server';
@@ -32,11 +33,10 @@ async function suggest(slug: string, q: string, as: User | null = user) {
 	const result = await outcome(() =>
 		(GET as (input: unknown) => Response)({ ...event, params: { slug } })
 	);
-	const response = result.data as Response;
-	return {
-		status: result.status,
-		body: result.status === 200 ? await response.json() : undefined
-	};
+	const response = result.data as Response | undefined;
+	return response
+		? { status: response.status, body: await response.json() }
+		: { status: result.status, body: undefined };
 }
 
 describe('GET /t/[slug]/suggest', () => {
@@ -53,6 +53,25 @@ describe('GET /t/[slug]/suggest', () => {
 
 	it('answers 404 for a topic that is not there', async () => {
 		expect((await suggest('nope', 'a')).status).toBe(404);
+	});
+
+	it('limits each person, apart from the TMDB limit, and says so without failing', async () => {
+		const person = await makeUser(database.db);
+		let answered = 0;
+		let last = await suggest('restaurants', 'xx', person);
+		while (last.status === 200 && answered < 200) {
+			answered++;
+			last = await suggest('restaurants', 'xx', person);
+		}
+		// Typing as fast as the add box asks is 40 searches in 10 seconds.
+		expect(answered).toBeGreaterThanOrEqual(40);
+		expect(answered).toBeLessThanOrEqual(80);
+		expect(last).toMatchObject({
+			status: 429,
+			body: { results: [], problem: expect.stringContaining('Too many') }
+		});
+		expect((await suggest('restaurants', 'xx')).status).toBe(200);
+		expect(searches.attempt(person.id)).toBe(true);
 	});
 
 	it('lists what matches, reading 200 characters of the query at most', async () => {

@@ -83,3 +83,49 @@ test('adding by hand works with JavaScript off', async ({ browser, app, user }) 
 	expect(await app.db.select().from(items)).toHaveLength(1);
 	await context.close();
 });
+
+test('Enter with suggestions on screen goes to adding by hand, and only then adds', async ({
+	page,
+	app,
+	user
+}) => {
+	await seedItem(app.db, user, 'Noodle Bar');
+	await page.goto('/t/restaurants/add');
+	const name = page.getByLabel('Name');
+	await name.pressSequentially('Noodle Ba');
+	const suggestions = page.getByRole('region', { name: 'Suggestions' });
+	await expect(suggestions).toBeVisible();
+
+	await name.press('Enter');
+
+	await expect(suggestions).toHaveCount(0);
+	await expect(page.getByLabel('City')).toBeFocused();
+	await expect(page).toHaveURL(/\/add$/);
+	expect(await app.db.select().from(items)).toHaveLength(1);
+
+	await page.keyboard.press('Enter');
+	await expect(question(page, 'How was it?')).toBeVisible();
+	expect(await app.db.select().from(items)).toHaveLength(2);
+});
+
+test('the add box stays usable when searches are limited', async ({ page, app, user }) => {
+	expect(user).toBeTruthy();
+	await page.goto('/t/restaurants/add');
+	// One at a time, so it is the limit that answers and not the two-at-once gate.
+	await expect
+		.poll(async () => (await page.request.get('/t/restaurants/suggest?q=xx')).status(), {
+			intervals: [0],
+			timeout: 9000
+		})
+		.toBe(429);
+
+	await page.getByLabel('Name').pressSequentially('Late Diner');
+	await expect(
+		page.getByText('Too many searches. Wait a few seconds.', { exact: true })
+	).toBeVisible();
+	await shot(page, '32-limited');
+	await page.getByRole('button', { name: 'Add “Late Diner” by hand' }).click();
+	await page.getByRole('button', { name: 'Rank it' }).click();
+	await expect(question(page, 'How was it?')).toBeVisible();
+	expect(await app.db.select().from(items)).toHaveLength(1);
+});

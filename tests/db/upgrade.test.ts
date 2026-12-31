@@ -52,7 +52,7 @@ describe('upgrading a database from the first release', () => {
 			// Nothing is linked or set up until somebody does it.
 			const [added] = await sql`select count(*)::int as linked from items
 				where source is not null or source_id is not null or poster_path is not null
-					or original_title is not null or refreshed_at is not null`;
+					or original_title is not null or refreshed_at is not null or source_fields is not null`;
 			expect(added?.linked).toBe(0);
 			expect(await sql`select 1 from topics where source is not null`).toHaveLength(0);
 			expect(await sql`select 1 from connections`).toHaveLength(0);
@@ -69,9 +69,9 @@ describe('upgrading a database from the first release', () => {
 				{ name: 'Café Society', mine: { kind: 'want' } }
 			]);
 			await close();
-			const [index] = await sql`select indexdef from pg_indexes
-				where indexname = 'items_name_key_trgm'`;
-			expect(index?.indexdef).toContain('gin_trgm_ops');
+			expect(await sql`select 1 from pg_extension where extname = 'pg_trgm'`).toHaveLength(1);
+			// The planner never chose a trigram index over the topic's own, so there is none.
+			expect(await sql`select 1 from pg_indexes where indexdef like '%gin_trgm_ops%'`).toEqual([]);
 		} finally {
 			await sql.end();
 		}

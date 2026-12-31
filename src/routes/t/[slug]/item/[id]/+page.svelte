@@ -3,7 +3,7 @@
 	import DetailsFields from '#lib/components/DetailsFields.svelte';
 	import Message from '#lib/components/Message.svelte';
 	import Poster from '#lib/components/Poster.svelte';
-	import { fieldValue, formatScore, subtitle } from '#lib/format.ts';
+	import { fieldValue, formatScore, fromTmdb, subtitle } from '#lib/format.ts';
 	import type { Film } from '#lib/server/tmdb.ts';
 
 	let { data, form } = $props();
@@ -13,8 +13,8 @@
 	const fields = $derived(subtitle(data.topic.fields, data.item.fields));
 	const posters = $derived(data.topic.source === 'tmdb');
 	const linked = $derived(Boolean(data.item.source));
-	// Year and director of a linked film are TMDB's.
-	const locked = (key: string) => linked && (key === 'year' || key === 'director');
+	// What TMDB supplied is TMDB's; anything else stays editable.
+	const supplied = $derived(data.item.sourceFields ?? []);
 	type Found = { query: string; found: Film[]; problem: string | null };
 	const search = $derived(form && 'found' in form ? (form as Found) : null);
 	// Keeps what was typed on screen instead of resetting the form after saving.
@@ -114,12 +114,12 @@
 							autocomplete="off"
 							inputmode={field.type === 'number' ? 'decimal' : 'text'}
 							value={fieldValue(data.item.fields, field.key) ?? ''}
-							disabled={locked(field.key)}
+							disabled={supplied.includes(field.key)}
 						/>
 					</label>
 				{/each}
-				{#if linked}
-					<p class="muted">Year and director come from TMDB.</p>
+				{#if supplied.length}
+					<p class="muted">{fromTmdb(supplied)}</p>
 				{/if}
 				<button>Save details</button>
 			</form>

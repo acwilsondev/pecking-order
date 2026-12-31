@@ -73,8 +73,8 @@ rankings and notes stay.
   private. You can replace the key at any time.
 - **Six months.** TMDB doesn't allow keeping its data longer, so the app fetches each film again
   about every five months. If it can't for too long (the key was removed or refused, or TMDB was
-  out of reach), it clears the film's poster, original title, year and director before six months
-  are up, and keeps its name, rankings and notes.
+  out of reach), it clears the film's poster and original title, and the year and director that came from
+  TMDB, before six months are up. It keeps the name, rankings, notes and anything you typed.
 - **Posters** load straight from TMDB's image server (`image.tmdb.org`), so the browsers of the
   people using your app contact TMDB. The app stores no copies.
 - **What is typed** into the add box of such a topic is sent to TMDB by your server, without the

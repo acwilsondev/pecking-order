@@ -1,9 +1,4 @@
 -- Suggestions while typing. pg_trgm ships with Postgres and is "trusted", so the database's
--- owner can add it.
+-- owner can add it. There is no trigram index: with the search narrowed to a topic, the planner
+-- never chose one over the topic's own, even with several topics of 10,000 items.
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
---> statement-breakpoint
--- The expression is items.name_key without accents and apostrophes, exactly as
--- src/lib/server/suggest.ts searches it; the two have to stay alike for the index to be used.
-CREATE INDEX "items_name_key_trgm" ON "items" USING gin (
-	(regexp_replace(normalize("name_key", NFD), '[\u0300-\u036f''’]', '', 'g')) gin_trgm_ops
-);

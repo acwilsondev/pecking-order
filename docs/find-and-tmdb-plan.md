@@ -26,7 +26,8 @@
 - `topics.source text null` (only `tmdb`).
 - `items`: `source text null`, `source_id text null`, `poster_path text null`, `original_title text null`, `refreshed_at timestamptz null`. Unique on `(topic_id, source, source_id)`; nulls stay allowed.
 - Year and director are stored in `items.fields` under the topic field keys `year` and `director`, so filters keep working. Turning the source on adds whichever is missing (`year` number, `director` text); refuse with a clear message if that passes 8 fields. Those two cannot be removed while the source is on.
-- Extension `pg_trgm`, and a trigram GIN index on `items.name_key`.
+- `items.source_fields text[] null`: which of year and director TMDB supplied. Only those are locked, overwritten by a refresh or cleared.
+- Extension `pg_trgm`. No trigram index: the planner did not use one for a search within a topic.
 
 ## Review focus
 
@@ -75,7 +76,7 @@
 - [x] Browser tests: add a film from TMDB and rank it; add by hand while TMDB is down; link an existing film.
 
 ### Task 6: Keeping within six months
-- [x] `refreshFilms(db, tmdb | null, now)`: items not refreshed for 150 days are fetched again, one at a time, stopping early on refused or busy. Then anything over 175 days old is unlinked and loses poster, original title, year and director. The name, rankings and notes stay.
+- [x] `refreshFilms(db, tmdb | null, now)`: items not refreshed for 150 days are fetched again, one at a time, stopping early on refused or busy. Then anything over 175 days old is unlinked and loses poster, original title, and the year and director TMDB supplied. The name, rankings and notes stay.
 - [x] A film TMDB no longer has: leave it until the 175-day rule clears it.
 - [x] Runs shortly after start and daily, under a try-lock so only one instance works. It never delays startup or `/healthz`, and stops cleanly at shutdown.
 - [x] Tests with a set clock: day 149, 151 and 176; no key; TMDB failing; one bad film doesn't block the rest.

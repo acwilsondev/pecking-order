@@ -1,6 +1,8 @@
 /** What the add box offers from the app's own items. */
 import { and, eq, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { subtitle } from '../format.ts';
+import { createGate } from './auth/gate.ts';
+import { createLimiter } from './auth/rate-limit.ts';
 import type { Db } from './db/index.ts';
 import { items } from './db/schema.ts';
 import { nameKey } from './items.ts';
@@ -17,8 +19,21 @@ export type Suggestion = {
 };
 
 const LIMIT = 8;
+const LONGEST_QUERY = 200;
 
-/** Without accents and apostrophes. The trigram index is built on this same expression. */
+/** Per person. Typing, with its 250 ms pause, asks 40 times in 10 seconds at the very most. */
+export const ownSearches = createLimiter({ max: 60, windowMs: 10_000 });
+/**
+ * Each search reads every name in the topic, so one person gets two database connections at a
+ * time and the others stay free for everyone's pages and the health check.
+ */
+export const ownSearchGate = createGate({ running: 2, waiting: 10 });
+
+/** The query as names are keyed. Cut again: normalizing can make it many times longer. */
+export const queryKey = (query: string): string =>
+	[...nameKey(query)].slice(0, LONGEST_QUERY).join('');
+
+/** Without accents and apostrophes. */
 const fold = (text: SQLWrapper | string): SQL =>
 	sql`regexp_replace(normalize(${text}, NFD), ${sql.raw(`'[\\u0300-\\u036f''’]'`)}, '', 'g')`;
 
@@ -31,12 +46,13 @@ export async function suggestItems(
 ): Promise<Suggestion[]> {
 	// Postgres refuses a NUL, and no name has one.
 	if (query.includes('\u0000')) return [];
-	const key = nameKey(query).replace(/[\p{M}'’]/gu, '');
+	const cut = queryKey(query);
+	const key = cut.replace(/[\p{M}'’]/gu, '');
 	if (!key) return [];
 	const topic = await getTopic(db, topicId);
 
 	const name = fold(items.nameKey);
-	const wanted = fold(nameKey(query));
+	const wanted = fold(cut);
 	// Typed % _ and \ are letters to look for, not patterns.
 	const escaped = sql`regexp_replace(${wanted}, ${sql.raw(`'([\\\\%_])'`)}, ${sql.raw(`'\\\\\\1'`)}, 'g')`;
 	const starts = sql`${name} like ${escaped} || '%'`;

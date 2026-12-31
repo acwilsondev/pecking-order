@@ -13,6 +13,12 @@ async function enableTmdb(db: Db) {
 	await saveTopic(db, { ...movies, source: 'tmdb' }, movies.id);
 }
 
+/** Links through the app's service, pointed at this test's stand-in. */
+async function linkItem(db: Db, itemId: string, tmdbId: number) {
+	const films = await import('#lib/server/films.ts');
+	return films.linkItem(db, itemId, tmdbId);
+}
+
 const posters = (scope: import('@playwright/test').Locator) => scope.getByTestId('poster');
 
 test('add a film from TMDB, rank it, and see its poster', async ({ page, app, user }) => {
@@ -134,6 +140,28 @@ test('link a film you already added', async ({ page, app, user }) => {
 	await expect(page.getByTestId('fields')).toContainText('2021 · Ada Lark');
 	expect(await app.db.select().from(items)).toMatchObject([{ id: item.id, sourceId: '101' }]);
 	expect(await app.db.select().from(rankings)).toHaveLength(1);
+});
+
+test('only what TMDB supplied is locked', async ({ page, app, user, tmdb }) => {
+	process.env.TMDB_TEST_BASE_URL = tmdb.url;
+	await enableTmdb(app.db);
+	const item = await seedItem(app.db, user, 'Harbor', { director: 'Typed Person' }, 'movies');
+	await linkItem(app.db, item.id, 101);
+	await app.db
+		.update(items)
+		.set({ sourceFields: ['year'] })
+		.where(eq(items.id, item.id));
+
+	await page.goto(`/t/movies/item/${item.id}`);
+	await page.getByText('Edit details').click();
+	await expect(page.getByLabel('Year')).toBeDisabled();
+	await expect(page.getByLabel('Director')).toBeEnabled();
+	await expect(page.getByText('Year comes from TMDB.')).toBeVisible();
+	await expectPhoneFriendly(page);
+	await shot(page, '33-partly-locked');
+	await page.getByLabel('Director').fill('Another Person');
+	await page.getByRole('button', { name: 'Save details' }).click();
+	await expect(page.getByRole('status')).toContainText('Saved');
 });
 
 test('a topic without a source looks as it did', async ({ page, app, user }) => {

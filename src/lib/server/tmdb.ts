@@ -58,6 +58,9 @@ const filmSchema = z.object({
 	adult: z.boolean().optional().catch(undefined)
 });
 
+/** TMDB's documented answer to a key it won't take. */
+const invalidKeySchema = z.object({ status_code: z.literal(7) });
+
 const searchSchema = z.object({ results: z.array(z.unknown()) });
 
 const creditsSchema = z.object({
@@ -132,8 +135,12 @@ export function createTmdb({
 			const signal = stop ? AbortSignal.any([stop, timeout]) : timeout;
 			const response = await request(url, { headers, signal });
 			if (response.ok) return await response.json();
-			await response.body?.cancel();
-			if (response.status === 401 || response.status === 403) throw new TmdbError('refused');
+			// A firewall also answers 403, so only TMDB's own "invalid key" counts as one then.
+			const invalidKey =
+				response.status === 403 &&
+				invalidKeySchema.safeParse(await response.json().catch(() => null)).success;
+			if (!response.bodyUsed) await response.body?.cancel();
+			if (response.status === 401 || invalidKey) throw new TmdbError('refused');
 			if (response.status === 404) throw new TmdbError('not-found');
 			if (response.status === 429) {
 				pause.until = now() + retryAfter(response.headers.get('retry-after'), now());

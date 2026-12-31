@@ -68,20 +68,33 @@ async function fetchFilm(db: Db, tmdbId: number): Promise<FilmDetails> {
 }
 
 /**
- * What an item takes from its film. A value TMDB doesn't have leaves what was there, and a
- * field the topic no longer shows is kept up to date all the same.
+ * What an item takes from its film. What TMDB has replaces what was there. A value it supplied
+ * before and has withdrawn goes; one a person typed stays. A field the topic no longer shows is
+ * kept up to date all the same.
  */
-export function filmValues(topic: Topic, film: FilmDetails, stored: FieldValues, now: Date) {
-	const fields: FieldValues = { ...stored };
+export function filmValues(
+	topic: Topic,
+	film: FilmDetails,
+	stored: { fields: FieldValues; sourceFields: string[] | null },
+	now: Date
+) {
+	const fields: FieldValues = { ...stored.fields };
+	const sourceFields: string[] = [];
 	for (const [key, value] of [
 		['year', film.year],
 		['director', film.director]
 	] as const) {
 		const type = topic.fields.find((f) => f.key === key)?.type;
-		if (value !== null) fields[key] = type === 'text' ? String(value) : value;
+		if (value !== null) {
+			fields[key] = type === 'text' ? String(value) : value;
+			sourceFields.push(key);
+		} else if (stored.sourceFields?.includes(key)) {
+			delete fields[key];
+		}
 	}
 	return {
 		fields,
+		sourceFields,
 		posterPath: film.posterPath,
 		originalTitle: film.originalTitle,
 		refreshedAt: now
@@ -148,7 +161,7 @@ export async function addFromTmdb(
 				createdBy: userId,
 				source: 'tmdb',
 				sourceId: `${film.tmdbId}`,
-				...filmValues(topic, film, {}, new Date())
+				...filmValues(topic, film, { fields: {}, sourceFields: null }, new Date())
 			})
 			.returning();
 		return { kind: 'created' as const, item: item! };
@@ -188,7 +201,7 @@ export async function linkItem(db: Db, itemId: string, tmdbId: number): Promise<
 			.set({
 				source: 'tmdb',
 				sourceId: `${film.tmdbId}`,
-				...filmValues(topic, film, stored.fields, new Date())
+				...filmValues(topic, film, stored, new Date())
 			})
 			.where(eq(items.id, item.id))
 			.returning();
@@ -202,7 +215,8 @@ export const UNLINKED = {
 	sourceId: null,
 	posterPath: null,
 	originalTitle: null,
-	refreshedAt: null
+	refreshedAt: null,
+	sourceFields: null
 };
 
 /** Year and director stay, as values anyone can edit. */
@@ -225,7 +239,7 @@ const CLEAR_AFTER_DAYS = 175;
 
 /**
  * Fetches films not refreshed for 150 days again, one at a time, then takes TMDB's data off
- * whatever is still older than 175 days. Names, rankings and notes always stay. Without a
+ * whatever is still older than 175 days. Names, rankings, notes and what people typed stay. Without a
  * client, only the clearing happens.
  */
 export async function refreshFilms(
@@ -258,7 +272,8 @@ export async function refreshFilms(
 	if (signal?.aborted) return;
 	await db
 		.update(items)
-		.set({ ...UNLINKED, fields: sql`${items.fields} - 'year' - 'director'` })
+		// Only what TMDB supplied. The right-hand sides see the row as it was.
+		.set({ ...UNLINKED, fields: sql`${items.fields} - coalesce(${items.sourceFields}, '{}')` })
 		.where(linkedBefore(CLEAR_AFTER_DAYS));
 }
 
@@ -276,7 +291,7 @@ async function refreshOne(
 		if (stored?.sourceId !== item.sourceId) return;
 		await tx
 			.update(items)
-			.set(filmValues(topic, film, stored.fields, now))
+			.set(filmValues(topic, film, stored, now))
 			.where(eq(items.id, item.id));
 	});
 }

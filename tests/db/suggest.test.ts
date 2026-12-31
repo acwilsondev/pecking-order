@@ -3,7 +3,7 @@ import type { Db } from '#lib/server/db/index.ts';
 import type { Item, User } from '#lib/server/db/schema.ts';
 import { createItem } from '#lib/server/items.ts';
 import { saveRanking } from '#lib/server/rankings.ts';
-import { suggestItems } from '#lib/server/suggest.ts';
+import { queryKey, suggestItems } from '#lib/server/suggest.ts';
 import { addWant } from '#lib/server/wants.ts';
 import { makeUser, starterTopic } from '../support/factories';
 import { testDb } from '../support/pg';
@@ -87,6 +87,12 @@ describe('suggestions', () => {
 		expect(await names("''")).toEqual([]);
 		expect(await names('a\u0000b')).toEqual([]);
 		expect(await names('elsewhere')).toEqual([]);
+	});
+
+	it('cut a query again after normalizing, which can make it far longer', () => {
+		// One character that stands for eighteen.
+		expect([...queryKey('\uFDFA'.repeat(200))]).toHaveLength(200);
+		expect(queryKey('  Joe’s  ')).toBe("joe's");
 	});
 
 	it('are 8 at most', async () => {

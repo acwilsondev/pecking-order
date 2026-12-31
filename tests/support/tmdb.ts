@@ -54,7 +54,16 @@ export async function startFakeTmdb() {
 		url: '',
 		films: structuredClone(FILMS),
 		/** How every request is answered from now on. */
-		mode: 'ok' as 'ok' | 'refused' | 'busy' | 'down' | 'broken' | 'slow',
+		mode: 'ok' as
+			| 'ok'
+			| 'refused'
+			| 'busy'
+			| 'down'
+			| 'broken'
+			| 'slow'
+			// A 403 that is not about the key, as a firewall in front of TMDB answers.
+			| 'blocked'
+			| 'forbidden-key',
 		retryAfter: undefined as string | undefined,
 		/** Films whose own page fails, whatever the mode. */
 		failing: new Set<number>(),
@@ -84,6 +93,10 @@ export async function startFakeTmdb() {
 		if (fake.mode === 'down') return void request.socket.destroy();
 		if (fake.mode === 'slow') return;
 		if (fake.mode === 'broken') return send(response, 200, '<html>not JSON');
+		if (fake.mode === 'blocked') return send(response, 403, '<html>Request blocked');
+		if (fake.mode === 'forbidden-key') {
+			return send(response, 403, { success: false, status_code: 7 });
+		}
 		const authorised =
 			url.searchParams.get('api_key') === FAKE_KEY || authorization === `Bearer ${FAKE_TOKEN}`;
 		if (fake.mode === 'refused' || !authorised) {

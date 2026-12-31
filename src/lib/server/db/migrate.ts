@@ -17,3 +17,13 @@ export async function runMigrations(url: string): Promise<void> {
 		await client.end({ timeout: 5 });
 	}
 }
+
+/**
+ * A server may lack pg_trgm or not allow it. One line saying so, or null for any other failure.
+ * Migrations run in one transaction, so a failed one has changed nothing.
+ */
+export function missingExtension(error: unknown): string | null {
+	const { query, cause } = error as { query?: unknown; cause?: { code?: string } };
+	if (typeof query !== 'string' || !query.includes('CREATE EXTENSION')) return null;
+	return `Can't start: Postgres would not create the pg_trgm extension, which this version needs (error ${cause?.code ?? 'unknown'}). Your data is unchanged. Allow pg_trgm on the database server, or go back to the previous image.`;
+}

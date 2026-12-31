@@ -138,7 +138,9 @@ describe('failures', () => {
 		['refused', 'refused'],
 		['busy', 'busy'],
 		['down', 'unavailable'],
-		['broken', 'unavailable']
+		['broken', 'unavailable'],
+		['blocked', 'unavailable'],
+		['forbidden-key', 'refused']
 	] as const)('when TMDB is %s: %s', async (mode, expected) => {
 		tmdb.mode = mode;
 		expect(await problem(client().search('sand'))).toBe(expected);
@@ -215,6 +217,9 @@ describe('using the saved key', () => {
 		tmdb.mode = 'refused';
 		expect(await search()).toBe('refused');
 		expect(await status()).toBe('refused');
+		tmdb.mode = 'blocked';
+		expect(await search()).toBe('unavailable');
+		expect(await status()).toBe('unreachable');
 		tmdb.mode = 'down';
 		expect(await search()).toBe('unavailable');
 		expect(await status()).toBe('unreachable');

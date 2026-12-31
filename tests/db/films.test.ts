@@ -5,7 +5,8 @@ import { removeApiKey, saveApiKey } from '#lib/server/connections.ts';
 import { closeDb, getDb } from '#lib/server/db/app.ts';
 import { items, rankings, topics, wants, type Topic, type User } from '#lib/server/db/schema.ts';
 import { InputError, NotFound } from '#lib/server/errors.ts';
-import { addFromTmdb, linkItem, unlinkItem } from '#lib/server/films.ts';
+import { addFromTmdb, linkItem, refreshFilms, unlinkItem } from '#lib/server/films.ts';
+import { createTmdb } from '#lib/server/tmdb.ts';
 import { createItem, deleteItem, getItem, updateItem } from '#lib/server/items.ts';
 import { saveRanking } from '#lib/server/rankings.ts';
 import { saveTopic } from '#lib/server/topics.ts';
@@ -192,6 +193,99 @@ describe('linking a film you already have', () => {
 			fields: { year: 2021, director: 'Ada Lark' }
 		});
 		expect((await edit('My Sand Planet', { year: '1999' })).fields.year).toBe(1999);
+	});
+});
+
+describe('what TMDB supplied and what a person typed', () => {
+	const day = 86_400_000;
+	const later = (days: number) => new Date(Date.now() + days * day);
+	const client = () => createTmdb({ baseUrl: tmdb.url, key: FAKE_KEY, pause: { until: 0 } });
+	const edit = (id: string, fields: Record<string, string>) =>
+		updateItem(getDb(), id, { name: 'Harbor', fields });
+	const harbor = async () => {
+		const item = await typed('Harbor', { year: '1999', director: 'Typed Person' });
+		return linkItem(getDb(), item.id, 104);
+	};
+	const theirs = { year: 1999, director: 'Typed Person' };
+
+	it('keeps typed values through linking, refreshing and the 175-day clearing', async () => {
+		const item = await harbor();
+		expect(item).toMatchObject({ fields: theirs, sourceFields: [] });
+
+		await refreshFilms(getDb(), client(), later(151));
+		expect((await getItem(getDb(), item.id)).fields).toEqual(theirs);
+		await refreshFilms(getDb(), null, later(400));
+
+		expect(await getItem(getDb(), item.id)).toMatchObject({
+			source: null,
+			sourceFields: null,
+			fields: theirs
+		});
+	});
+
+	it('leaves a field TMDB did not supply open to editing, and locks one it did', async () => {
+		const item = await harbor();
+		expect((await edit(item.id, { director: 'Someone Else' })).fields.director).toBe(
+			'Someone Else'
+		);
+
+		tmdb.films[3]!.release_date = '2001-05-05';
+		await refreshFilms(getDb(), client(), later(151));
+
+		await expect(edit(item.id, { year: '1' })).rejects.toThrow('Year comes from TMDB');
+		expect((await edit(item.id, { director: 'A Third' })).fields).toEqual({
+			year: 2001,
+			director: 'A Third'
+		});
+	});
+
+	it('replaces a typed value at linking when TMDB has one, and clears that one later', async () => {
+		const item = await typed('Planet', { year: '1980', director: 'Typed Person' });
+		tmdb.films[0]!.directors = [];
+		expect(await linkItem(getDb(), item.id, 101)).toMatchObject({
+			fields: { year: 2021, director: 'Typed Person' },
+			sourceFields: ['year']
+		});
+
+		await refreshFilms(getDb(), null, later(176));
+
+		expect((await getItem(getDb(), item.id)).fields).toEqual({ director: 'Typed Person' });
+	});
+
+	it('lets TMDB’s value win over a typed one when it turns up later', async () => {
+		const item = await harbor();
+		tmdb.films[3]!.directors = ['Di Moss'];
+
+		await refreshFilms(getDb(), client(), later(151));
+
+		expect(await getItem(getDb(), item.id)).toMatchObject({
+			fields: { year: 1999, director: 'Di Moss' },
+			sourceFields: ['director']
+		});
+		await expect(edit(item.id, { director: 'Typed Person' })).rejects.toThrow(
+			'Director comes from TMDB'
+		);
+	});
+
+	it('removes a value TMDB withdraws at the next refresh', async () => {
+		const item = await added(101);
+		expect(item.sourceFields).toEqual(['year', 'director']);
+		tmdb.films[0]!.directors = [];
+
+		await refreshFilms(getDb(), client(), later(151));
+
+		expect(await getItem(getDb(), item.id)).toMatchObject({
+			fields: { year: 2021 },
+			sourceFields: ['year']
+		});
+	});
+
+	it('leaves everything in place when unlinked by hand', async () => {
+		const item = await added(101);
+		expect(await unlinkItem(getDb(), item.id)).toMatchObject({
+			fields: { year: 2021, director: 'Ada Lark' },
+			sourceFields: null
+		});
 	});
 });
 

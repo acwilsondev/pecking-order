@@ -4,12 +4,20 @@ import { clearSessionCookie, SESSION_COOKIE, setSessionCookie } from '#lib/serve
 import { validateSession } from '#lib/server/auth/session.ts';
 import { proxyWarning, readConfig } from '#lib/server/config.ts';
 import { closeDb, getDb } from '#lib/server/db/app.ts';
-import { runMigrations } from '#lib/server/db/migrate.ts';
+import { missingExtension, runMigrations } from '#lib/server/db/migrate.ts';
 import { describeError } from '#lib/server/log.ts';
 import { startRefreshJob } from '#lib/server/refresh-job.ts';
 
 export const init: ServerInit = async () => {
-	await runMigrations(readConfig().databaseUrl);
+	try {
+		await runMigrations(readConfig().databaseUrl);
+	} catch (error) {
+		const line = missingExtension(error);
+		if (!line) throw error;
+		// Thrown on, it would print a stack trace that buries this.
+		console.error(line);
+		process.exit(1);
+	}
 	const warning = proxyWarning();
 	if (warning) console.warn(warning);
 	// Runs on its own timer, so neither startup nor /healthz waits for TMDB.

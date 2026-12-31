@@ -27,7 +27,7 @@
 		posterPath: string | null;
 	} | null>(null);
 	// Null while there is nothing to suggest: too short, not answered yet, or put away.
-	let own = $state<Suggestion[] | null>(null);
+	let own = $state<{ results: Suggestion[]; problem?: string } | null>(null);
 	// TMDB answers on its own time, so that it never holds up what is already here.
 	let films = $state<SearchAnswer | null>(null);
 	let addForm: HTMLFormElement | undefined = $state();
@@ -39,9 +39,9 @@
 		return (await response.json()) as T;
 	}
 
-	const searchOwn = createSearch<{ results: Suggestion[] }>(
+	const searchOwn = createSearch<NonNullable<typeof own>>(
 		(query, signal) => fetchJson(`${base}/suggest?q=${encodeURIComponent(query)}`, signal),
-		(answer) => (own = answer && answer.results)
+		(answer) => (own = answer)
 	);
 
 	const searchFilms = createSearch<SearchAnswer>(
@@ -55,11 +55,13 @@
 	}
 
 	const showing = $derived(own !== null || Boolean(films?.results.length || films?.problem));
-	const count = $derived((own?.length ?? 0) + (films?.results.length ?? 0));
+	const count = $derived((own?.results.length ?? 0) + (films?.results.length ?? 0));
+	// Both limits say the same thing; once is enough.
+	const problems = $derived([...new Set([own?.problem, films?.problem].filter(Boolean))]);
 	const announcement = $derived.by(() => {
 		if (!showing) return '';
 		const found = count === 1 ? '1 suggestion.' : `${count} suggestions.`;
-		return films?.problem ? `${found} ${films.problem}` : found;
+		return [found, ...problems].join(' ');
 	});
 
 	const filmLine = (film: Film) =>
@@ -165,16 +167,22 @@
 					oninput={(event) => search(event.currentTarget.value)}
 					onkeydown={(event) => {
 						if (event.key === 'Escape') search('');
+						// With something to pick on screen, Enter (Go on a phone) must not add what
+						// is half typed. It does what "Add … by hand" does.
+						if (event.key === 'Enter' && showing && !event.isComposing) {
+							event.preventDefault();
+							void byHand();
+						}
 					}}
 				/>
 			</label>
 			<p class="visually-hidden" role="status">{announcement}</p>
 			{#if showing}
 				<section class="suggestions" aria-label="Suggestions">
-					{#if own?.length}
+					{#if own?.results.length}
 						<h2>Already here</h2>
 						<ul class="plain">
-							{#each own as item (item.id)}
+							{#each own.results as item (item.id)}
 								<li>
 									{#if item.mine?.kind === 'ranked'}
 										<a class="entry" href="{base}/item/{item.id}">
@@ -225,7 +233,9 @@
 							{/each}
 						</ul>
 					{/if}
-					{#if films?.problem}<p class="muted problem">{films.problem}</p>{/if}
+					{#each problems as problem (problem)}
+						<p class="muted problem">{problem}</p>
+					{/each}
 					<button type="button" class="quiet" onclick={byHand}>Add “{name.trim()}” by hand</button>
 				</section>
 			{/if}

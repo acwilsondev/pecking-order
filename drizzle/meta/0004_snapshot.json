@@ -1,5 +1,5 @@
 {
-  "id": "dd7ea7cf-1c5b-4096-956c-c379d49b84c3",
+  "id": "bca3555e-0568-4c3b-8812-79bb991a0056",
   "prevId": "2cdbcc1e-582c-42f6-9812-909fdd3a5fbc",
   "version": "7",
   "dialect": "postgresql",
@@ -124,6 +124,12 @@
         "refreshed_at": {
           "name": "refreshed_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_fields": {
+          "name": "source_fields",
+          "type": "text[]",
           "primaryKey": false,
           "notNull": false
         }
