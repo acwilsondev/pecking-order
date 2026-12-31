@@ -3,7 +3,7 @@ import { subtitle } from '#lib/format.ts';
 import { topicPath } from '#lib/paths.ts';
 import { getDb } from '#lib/server/db/app.ts';
 import type { Item, Topic } from '#lib/server/db/schema.ts';
-import { addFromTmdb, linkItem } from '#lib/server/films.ts';
+import { addFromTmdb, canSearch, linkItem } from '#lib/server/films.ts';
 import { attempt, requireUser, text } from '#lib/server/http.ts';
 import { createItem } from '#lib/server/items.ts';
 import { itemOf, topicOr404 } from '#lib/server/pages.ts';
@@ -15,14 +15,15 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	requireUser(locals);
 	const topic = await topicOr404(getDb(), params.slug);
 	if (topic.archived) redirect(303, topicPath(topic.slug));
-	return { topic };
+	return { topic, tmdb: await canSearch(getDb(), topic) };
 };
 
 const cards = (topic: Topic, matches: Item[]) =>
 	matches.map((item) => ({
 		id: item.id,
 		name: item.name,
-		subtitle: subtitle(topic.fields, item.fields)
+		subtitle: subtitle(topic.fields, item.fields),
+		posterPath: item.posterPath
 	}));
 
 /** Where to go once the item is settled: rank it now, or keep it for later. */
@@ -46,7 +47,7 @@ export const actions: Actions = {
 		const fields = Object.fromEntries(
 			topic.fields.map((def) => [def.key, text(form, `field.${def.key}`)])
 		);
-		const typed = { name, fields, intent };
+		const typed = { name, fields, intent, tmdbId: null as string | null };
 
 		// Back from "Is it this one?": the form again, with what was typed.
 		if (form.has('back')) return { ...typed, matches: null };
@@ -80,7 +81,7 @@ export const actions: Actions = {
 				confirmedNew: form.has('confirmedNew')
 			});
 			if (result.kind === 'created') return proceed(user.id, topic, result.item.id, intent);
-			return { ...typed, tmdbId: null, matches: cards(topic, result.matches) };
+			return { ...typed, matches: cards(topic, result.matches) };
 		}, typed);
 	}
 };

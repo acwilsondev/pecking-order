@@ -2,26 +2,40 @@
 	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
 	import Message from '#lib/components/Message.svelte';
+	import Poster from '#lib/components/Poster.svelte';
 	import { fieldValue } from '#lib/format.ts';
 	import { createSearch } from '#lib/search.ts';
+	import type { SearchAnswer } from '#lib/server/films.ts';
 	import type { Suggestion } from '#lib/server/suggest.ts';
+	import type { Film } from '#lib/server/tmdb.ts';
 	let { data, form } = $props();
 
 	const matches = $derived(form?.matches ?? null);
 	const typed = $derived(form && 'fields' in form ? form : null);
 
 	const base = $derived(`/t/${data.topic.slug}`);
+	const posters = $derived(data.topic.source === 'tmdb');
 	// What is in the name box; after a failed save, what was typed.
 	let name = $derived(typed?.name ?? '');
 	// Something picked from the suggestions that still needs "rank it" or "save for later".
-	let chosen = $state<{ id: string; name: string; subtitle: string } | null>(null);
+	let chosen = $state<{
+		/** An item that is already here, or else a film from TMDB. */
+		id?: string;
+		tmdbId?: number;
+		name: string;
+		subtitle: string;
+		posterPath: string | null;
+	} | null>(null);
 	// Null while there is nothing to suggest: too short, not answered yet, or put away.
 	let own = $state<Suggestion[] | null>(null);
+	// TMDB answers on its own time, so that it never holds up what is already here.
+	let films = $state<SearchAnswer | null>(null);
 	let addForm: HTMLFormElement | undefined = $state();
 
 	async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
 		const response = await fetch(url, { signal, headers: { accept: 'application/json' } });
-		if (!response.ok) throw new Error(String(response.status));
+		// "Too many searches" is an answer with something to say.
+		if (!response.ok && response.status !== 429) throw new Error(String(response.status));
 		return (await response.json()) as T;
 	}
 
@@ -30,11 +44,26 @@
 		(answer) => (own = answer && answer.results)
 	);
 
-	const search = (text: string) => searchOwn(text);
-
-	const announcement = $derived(
-		own === null ? '' : own.length === 1 ? '1 suggestion.' : `${own.length} suggestions.`
+	const searchFilms = createSearch<SearchAnswer>(
+		(query, signal) => fetchJson(`${base}/suggest/tmdb?q=${encodeURIComponent(query)}`, signal),
+		(answer) => (films = answer)
 	);
+
+	function search(text: string) {
+		searchOwn(text);
+		if (data.tmdb) searchFilms(text);
+	}
+
+	const showing = $derived(own !== null || Boolean(films?.results.length || films?.problem));
+	const count = $derived((own?.length ?? 0) + (films?.results.length ?? 0));
+	const announcement = $derived.by(() => {
+		if (!showing) return '';
+		const found = count === 1 ? '1 suggestion.' : `${count} suggestions.`;
+		return films?.problem ? `${found} ${films.problem}` : found;
+	});
+
+	const filmLine = (film: Film) =>
+		[film.year, film.originalTitle].filter((part) => part !== null).join(' · ');
 
 	async function choose(pick: NonNullable<typeof chosen>) {
 		chosen = pick;
@@ -79,17 +108,21 @@
 	<form method="post" class="stack" {@attach once()}>
 		<input type="hidden" name="name" value={typed.name} />
 		<input type="hidden" name="intent" value={typed.intent} />
+		{#if typed.tmdbId}
+			<input type="hidden" name="tmdbId" value={typed.tmdbId} />
+		{/if}
 		{#each data.topic.fields as field (field.key)}
 			<input type="hidden" name="field.{field.key}" value={fieldValue(typed.fields, field.key)} />
 		{/each}
 		{#each matches as match (match.id)}
 			<button
 				class="entry"
-				name="itemId"
+				name={typed.tmdbId ? 'linkTo' : 'itemId'}
 				value={match.id}
 				aria-label="Yes, {match.name}"
 				disabled={sending}
 			>
+				{#if posters}<Poster path={match.posterPath} />{/if}
 				<span class="grow">
 					<strong>{match.name}</strong>
 					<small>{match.subtitle}</small>
@@ -98,18 +131,27 @@
 			</button>
 		{/each}
 		<button name="confirmedNew" value="1" disabled={sending}>No, add a new one</button>
-		<button class="quiet" name="back" value="1" disabled={sending}>← Change the name</button>
+		<button class="quiet" name="back" value="1" disabled={sending} onclick={() => (chosen = null)}>
+			← Change the name
+		</button>
 	</form>
 {:else}
 	<h1>Add to {data.topic.name}</h1>
 	<Message {form} />
 	<form method="post" class="stack" bind:this={addForm} {@attach once()}>
 		{#if chosen}
-			<input type="hidden" name="itemId" value={chosen.id} />
+			{#if chosen.tmdbId}
+				<input type="hidden" name="tmdbId" value={chosen.tmdbId} />
+			{:else}
+				<input type="hidden" name="itemId" value={chosen.id} />
+			{/if}
 			<input type="hidden" name="name" value={name} />
-			<div class="card" data-testid="chosen">
-				<strong>{chosen.name}</strong>
-				<small class="muted">{chosen.subtitle}</small>
+			<div class="card picked" data-testid="chosen">
+				{#if posters}<Poster path={chosen.posterPath} width={60} />{/if}
+				<span class="grow">
+					<strong>{chosen.name}</strong>
+					<small class="muted">{chosen.subtitle}</small>
+				</span>
 			</div>
 		{:else}
 			<label>
@@ -127,15 +169,16 @@
 				/>
 			</label>
 			<p class="visually-hidden" role="status">{announcement}</p>
-			{#if own !== null}
+			{#if showing}
 				<section class="suggestions" aria-label="Suggestions">
-					{#if own.length}
+					{#if own?.length}
 						<h2>Already here</h2>
 						<ul class="plain">
 							{#each own as item (item.id)}
 								<li>
 									{#if item.mine?.kind === 'ranked'}
 										<a class="entry" href="{base}/item/{item.id}">
+											{#if posters}<Poster path={item.posterPath} />{/if}
 											<span class="grow">
 												<strong>{item.name}</strong>
 												<small>{item.subtitle}</small>
@@ -144,6 +187,7 @@
 										</a>
 									{:else}
 										<button type="button" class="entry" onclick={() => choose(item)}>
+											{#if posters}<Poster path={item.posterPath} />{/if}
 											<span class="grow">
 												<strong>{item.name}</strong>
 												<small>{item.subtitle}</small>
@@ -155,6 +199,33 @@
 							{/each}
 						</ul>
 					{/if}
+					{#if films?.results.length}
+						<h2>From TMDB</h2>
+						<ul class="plain">
+							{#each films.results as film (film.tmdbId)}
+								<li>
+									<button
+										type="button"
+										class="entry"
+										onclick={() =>
+											choose({
+												tmdbId: film.tmdbId,
+												name: film.title,
+												subtitle: filmLine(film),
+												posterPath: film.posterPath
+											})}
+									>
+										<Poster path={film.posterPath} />
+										<span class="grow">
+											<strong>{film.title}</strong>
+											<small>{filmLine(film)}</small>
+										</span>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+					{#if films?.problem}<p class="muted problem">{films.problem}</p>{/if}
 					<button type="button" class="quiet" onclick={byHand}>Add “{name.trim()}” by hand</button>
 				</section>
 			{/if}
@@ -193,6 +264,21 @@
 		margin: 0;
 		font-size: 14px;
 		color: var(--muted);
+	}
+
+	.problem {
+		margin: 0;
+		font-size: 15px;
+	}
+
+	.picked {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+
+	.picked small {
+		display: block;
 	}
 
 	.suggestions .entry {

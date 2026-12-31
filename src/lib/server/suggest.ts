@@ -67,7 +67,7 @@ export async function suggestItems(
 			id: item.id,
 			name: item.name,
 			subtitle: subtitle(topic.fields, item.fields),
-			posterPath: null,
+			posterPath: topic.source ? item.posterPath : null,
 			mine: rank ? { kind: 'ranked', rank } : wants.has(item.id) ? { kind: 'want' } : null
 		};
 	});

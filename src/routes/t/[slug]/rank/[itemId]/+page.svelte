@@ -4,6 +4,7 @@
 	import { refreshAll } from '$app/navigation';
 	import DetailsFields from '#lib/components/DetailsFields.svelte';
 	import Message from '#lib/components/Message.svelte';
+	import Poster from '#lib/components/Poster.svelte';
 	import { formatScore } from '#lib/format.ts';
 	import { answer, opponentIndex, start, type Bucket, type Result } from '#lib/ranking/engine.ts';
 
@@ -131,10 +132,12 @@
 	{/key}
 	<div class="versus">
 		<button data-testid="new-item" onclick={() => reply('new')}>
+			{#if data.topic.posters}<Poster path={data.item.posterPath} width={92} />{/if}
 			<strong>{data.item.name}</strong>
 			<small>{data.item.subtitle}</small>
 		</button>
 		<button data-testid="opponent" onclick={() => reply('existing')}>
+			{#if data.topic.posters}<Poster path={opponent.posterPath} width={92} />{/if}
 			<strong data-testid="opponent-name">{opponent.name}</strong>
 			<small>{opponent.subtitle}</small>
 		</button>
@@ -157,6 +160,7 @@
 {:else if step === 'done' && placed}
 	<h1 tabindex="-1" {@attach focus}>{data.item.name}</h1>
 	<div class="card placed" data-testid="placed">
+		{#if data.topic.posters}<Poster path={data.item.posterPath} width={92} />{/if}
 		{#if placed.score !== null}
 			<span class="big-score">{formatScore(placed.score)}</span>
 		{/if}

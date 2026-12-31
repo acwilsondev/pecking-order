@@ -12,3 +12,7 @@
 {/if}
 
 <main>{@render children()}</main>
+
+{#if data.user}
+	<footer><a class="link" href="/about">About</a></footer>
+{/if}

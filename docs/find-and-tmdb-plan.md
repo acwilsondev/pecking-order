@@ -67,12 +67,12 @@
 - [x] Fix: saving for later while the item is deleted gives "No such item." (404), not "Internal Error". Reproduce it with a test first.
 
 ### Task 5: Screens
-- [ ] TMDB results under "From TMDB" in the add box, with posters and years; a quiet line when TMDB can't be reached.
-- [ ] `Poster.svelte`: fixed size so lists don't jump, a plain placeholder when missing or failed, lazy loading, `referrerpolicy="no-referrer"`, empty alt text beside a title. Loads from image.tmdb.org at a size near the shown one.
-- [ ] Posters in suggestions, ranked and want lists, matchups, compare and the item page. Topics without a source look as they do now.
-- [ ] "Find on TMDB" and Unlink on the item page.
-- [ ] About page, linked for every signed-in person: TMDB's approved logo, unmodified and less prominent than the app's name, and: "This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."
-- [ ] Browser tests: add a film from TMDB and rank it; add by hand while TMDB is down; link an existing film.
+- [x] TMDB results under "From TMDB" in the add box, with posters and years; a quiet line when TMDB can't be reached.
+- [x] `Poster.svelte`: fixed size so lists don't jump, a plain placeholder when missing or failed, lazy loading, `referrerpolicy="no-referrer"`, empty alt text beside a title. Loads from image.tmdb.org at a size near the shown one.
+- [x] Posters in suggestions, ranked and want lists, matchups, compare and the item page. Topics without a source look as they do now.
+- [x] "Find on TMDB" and Unlink on the item page.
+- [x] About page, linked for every signed-in person: TMDB's approved logo, unmodified and less prominent than the app's name, and: "This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."
+- [x] Browser tests: add a film from TMDB and rank it; add by hand while TMDB is down; link an existing film.
 
 ### Task 6: Keeping within six months
 - [ ] `refreshFilms(db, tmdb | null, now)`: items not refreshed for 150 days are fetched again, one at a time, stopping early on refused or busy. Then anything over 175 days old is unlinked and loses poster, original title, year and director. The name, rankings and notes stay.
