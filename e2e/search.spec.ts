@@ -207,3 +207,19 @@ test('stays quick with 1,000 items', async ({ page, app, user }) => {
 	// Far above what it takes here: a slow machine passes, work that grows with the square does not.
 	expect(Math.max(...times)).toBeLessThan(500);
 });
+
+test('the screens with nothing found, and with your own among suggestions', async ({
+	page,
+	app,
+	user
+}) => {
+	await ranked(app, user);
+	await page.goto('/t/restaurants');
+	await box(page).fill('Fish & Chips');
+	await expectPhoneFriendly(page);
+	await shot(page, 'search-none');
+
+	await page.goto('/t/restaurants/add?name=Thai%20Garden');
+	await expect(page.getByRole('link', { name: /Thai Garden.*Yours.*10\.0/ })).toBeVisible();
+	await shot(page, 'suggestion');
+});
