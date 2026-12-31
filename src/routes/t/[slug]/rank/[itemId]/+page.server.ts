@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { BUCKETS, type Bucket } from '#lib/ranking/engine.ts';
 import { subtitle } from '#lib/format.ts';
-import { topicPath } from '#lib/paths.ts';
+import { insidePath, topicPath } from '#lib/paths.ts';
 import { getDb } from '#lib/server/db/app.ts';
 import type { Item, Topic } from '#lib/server/db/schema.ts';
 import { InputError } from '#lib/server/errors.ts';
@@ -23,7 +23,7 @@ const card = (topic: Topic, item: Item) => ({
 	posterPath: item.posterPath
 });
 
-export const load: PageServerLoad = async ({ locals, params }) => {
+export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const user = requireUser(locals);
 	const topic = await topicOr404(getDb(), params.slug);
 	if (topic.archived) redirect(303, topicPath(topic.slug));
@@ -36,6 +36,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	return {
 		topic: { slug: topic.slug, name: topic.name, posters: topic.source === 'tmdb' },
 		item: card(topic, item),
+		// The list it was rated from, if a card sent them here.
+		back: insidePath(url.searchParams.get('from')),
 		orders: { liked: liked!, fine: fine!, disliked: disliked! }
 	};
 };

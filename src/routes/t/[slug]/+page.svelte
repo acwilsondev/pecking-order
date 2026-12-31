@@ -57,6 +57,22 @@
 		new Set(keys.filter(([, key]) => key.includes(wanting)).map(([id]) => id))
 	);
 	const matches = $derived(wanting ? shown.size : null);
+
+	// Where this list is, for the actions on its cards and the way back to one of them.
+	const here = $derived(
+		new URLSearchParams({
+			tab: 'compare',
+			with: data.person?.id ?? '',
+			...(search && q ? { q } : {})
+		}).toString()
+	);
+	const yours = (id: string) => ({
+		state: data.mine?.[id],
+		wantLabel: data.topic.wantLabel,
+		open,
+		query: here,
+		back: `${base}?${here}#item-${id}`
+	});
 </script>
 
 {#snippet unfound()}
@@ -92,7 +108,10 @@
 	{/each}
 </nav>
 
-<Message {form} />
+<!-- Stays in sight: a card far down the list may be what it is about. -->
+<div class="message">
+	<Message {form} />
+</div>
 
 {#if data.tab === 'done' && data.ranked && ranked}
 	<TimeZone used={data.timeZone!} differs={(own) => (zone = own)} />
@@ -228,6 +247,7 @@
 				slug={data.topic.slug}
 				{posters}
 				{shown}
+				{yours}
 			/>
 			{#if matches === 0}
 				{@render unfound()}
@@ -263,6 +283,12 @@
 	.tabs a[aria-current] {
 		color: var(--accent);
 		border-color: var(--accent);
+	}
+
+	.message {
+		position: sticky;
+		top: 8px;
+		z-index: 2;
 	}
 
 	.arena {

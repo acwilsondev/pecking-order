@@ -5,3 +5,20 @@
 export function topicPath(slug: string, ...rest: string[]): string {
 	return ['/t', encodeURIComponent(slug), ...rest].join('/');
 }
+
+const NOWHERE = 'http://app.invalid';
+
+/**
+ * A path that came in from outside, such as where to go back to: returned in its plain form if it
+ * stays inside the app, and null otherwise.
+ */
+export function insidePath(path: string | null): string | null {
+	// Browsers read a backslash as a slash, and drop tabs and newlines: either can turn a path into
+	// another site's address.
+	// eslint-disable-next-line no-control-regex
+	if (!path?.startsWith('/') || /[\u0000-\u001f\\]/.test(path)) return null;
+	const url = new URL(path, NOWHERE);
+	const plain = `${url.pathname}${url.search}${url.hash}`;
+	// Dot segments can leave two slashes in front, which again names another site.
+	return url.origin === NOWHERE && !plain.startsWith('//') ? plain : null;
+}

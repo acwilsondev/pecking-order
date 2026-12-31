@@ -28,6 +28,10 @@ const rows = (page: Page) => page.getByTestId('ranked').getByRole('listitem');
 /** What each rating on screen says, in order. */
 const ratings = (within: Locator | Page) => within.getByTestId('rating').allInnerTexts();
 
+/** The ratings of whoever's list it is: a card also shows your own, below. */
+const theirs = (page: Page) =>
+	page.getByTestId('ranked').locator('.entry').getByTestId('rating').allInnerTexts();
+
 const SCORES = ['10.0', '6.7', '6.6', '3.4', '3.3'];
 const MOODS = ['Positive', 'Positive', 'Neutral', 'Neutral', 'Negative'];
 
@@ -97,18 +101,14 @@ test('the setting applies to other people’s lists, Compare, item pages and res
 
 	await page.goto(compare);
 	await expect(shared().nth(1)).toHaveText(/Thai Garden\s*#1\s*10\.0\s*#2\s*6\.6/);
-	expect(await ratings(page.getByTestId('ranked'))).toEqual(['10.0', '6.6', '5.5', '4.5', '3.4']);
+	expect(await theirs(page)).toEqual(['10.0', '6.6', '5.5', '4.5', '3.4']);
+	// Yours is below on each card, by the same setting.
+	await expect(page.getByTestId('ranked').getByTestId('rating').nth(1)).toHaveText('3.3');
 
 	await choose(page, 'Mood');
 	await page.goto(compare);
 	await expect(shared().nth(1)).toHaveText(/Thai Garden\s*#1\s*Positive\s*#2\s*Neutral/);
-	expect(await ratings(page.getByTestId('ranked'))).toEqual([
-		'Positive',
-		'Neutral',
-		'Neutral',
-		'Neutral',
-		'Neutral'
-	]);
+	expect(await theirs(page)).toEqual(['Positive', 'Neutral', 'Neutral', 'Neutral', 'Neutral']);
 	await expect(page.getByTestId('score')).toHaveCount(0);
 	await expectPhoneFriendly(page);
 	await shot(page, 'compare-mood');

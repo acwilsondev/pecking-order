@@ -39,6 +39,9 @@
 	let ready = $state(false);
 	onMount(() => void (ready = true));
 
+	const back = $derived(data.back ?? `/t/${data.topic.slug}`);
+	const backLabel = $derived(data.back ? 'Back to the list' : `Back to ${data.topic.name}`);
+
 	const order = $derived(data.orders[bucket]);
 	const placement = $derived(results.reduce((p, a) => answer(p, a.result), start(order.length)));
 	const opponent = $derived(order[opponentIndex(placement) ?? -1]);
@@ -134,7 +137,7 @@
 		{#if failure.retry}
 			<button class="primary" onclick={save}>Try again</button>
 		{/if}
-		<a class="button" href="/t/{data.topic.slug}">Back to {data.topic.name}</a>
+		<a class="button" href={back}>{backLabel}</a>
 	</div>
 {:else if step === 'done' && placed}
 	<h1 tabindex="-1" {@attach focus}>{data.item.name}</h1>
@@ -155,14 +158,14 @@
 		{@attach enhance(
 			() =>
 				({ update }) =>
-					update({ reset: false })
+					update({ reset: false, navigate: false })
 		)}
 	>
 		<DetailsFields note={placed.note} doneOn={placed.doneOn} />
 		<button>Save</button>
 	</form>
 	<div class="stack after">
-		<a class="button primary" href="/t/{data.topic.slug}">Back to {data.topic.name}</a>
+		<a class="button primary" href={back}>{backLabel}</a>
 		<a class="button quiet" href="/t/{data.topic.slug}/add">Add another</a>
 	</div>
 {/if}
