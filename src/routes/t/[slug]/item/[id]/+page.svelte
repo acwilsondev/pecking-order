@@ -35,172 +35,178 @@
 
 <svelte:head><title>{data.item.name} · Pecking Order</title></svelte:head>
 
-<p><a class="link" href={base}>← {data.topic.name}</a></p>
-<div class="title">
-	{#if posters}<Poster path={data.item.posterPath} width={92} />{/if}
-	<div class="grow">
-		<h1>{data.item.name}</h1>
-		{#if posters && data.item.originalTitle}
-			<p class="muted">{data.item.originalTitle}</p>
-		{/if}
-		{#if fields}<p class="muted" data-testid="fields">{fields}</p>{/if}
+<!-- This page can turn into another item's without being made again. Fields that were typed in
+     keep their text whatever their default becomes, so each item gets fields of its own. -->
+{#key data.item.id}
+	<p><a class="link" href={base}>← {data.topic.name}</a></p>
+	<div class="title">
+		{#if posters}<Poster path={data.item.posterPath} width={92} />{/if}
+		<div class="grow">
+			<h1>{data.item.name}</h1>
+			{#if posters && data.item.originalTitle}
+				<p class="muted">{data.item.originalTitle}</p>
+			{/if}
+			{#if fields}<p class="muted" data-testid="fields">{fields}</p>{/if}
+		</div>
 	</div>
-</div>
-<Message {form} />
+	<Message {form} />
 
-{#if data.mine}
-	<TimeZone used={data.timeZone} differs={(own) => (zone = own)} />
-	<div class="card">
-		<strong>#{data.mine.rank} of {data.mine.total} on your list</strong>
-		{#if data.mine.score !== null}
-			<span class="score">{formatScore(data.mine.score)}</span>
-		{/if}
-		<span class="note muted">Last ranked {lastRanked}</span>
-		{#if !open}
-			{#if data.mine.note}<span class="note">{data.mine.note}</span>{/if}
-			{#if data.mine.doneOn}<span class="note muted">
-					{data.topic.doneLabel}: {data.mine.doneOn}
-				</span>{/if}
-		{/if}
-	</div>
-	{#if open}
-		<div class="stack section">
-			<form method="post" action="?/note" class="stack" {@attach keep()}>
-				<DetailsFields note={data.mine.note} doneOn={data.mine.doneOn} />
-				<button>Save</button>
-			</form>
-			<a class="button primary" href="{base}/rank/{data.item.id}">Re-rank</a>
-			<details>
-				<summary>Remove from my list</summary>
-				<p class="muted">Your note and date for it go too.</p>
-				<form method="post" action="?/remove" class="stack" {@attach enhance()}>
-					<button class="danger">Yes, remove it</button>
+	{#if data.mine}
+		<TimeZone used={data.timeZone} differs={(own) => (zone = own)} />
+		<div class="card">
+			<strong>#{data.mine.rank} of {data.mine.total} on your list</strong>
+			{#if data.mine.score !== null}
+				<span class="score">{formatScore(data.mine.score)}</span>
+			{/if}
+			<span class="note muted">Last ranked {lastRanked}</span>
+			{#if !open}
+				{#if data.mine.note}<span class="note">{data.mine.note}</span>{/if}
+				{#if data.mine.doneOn}<span class="note muted">
+						{data.topic.doneLabel}: {data.mine.doneOn}
+					</span>{/if}
+			{/if}
+		</div>
+		{#if open}
+			<div class="stack section">
+				<form method="post" action="?/note" class="stack" {@attach keep()}>
+					<DetailsFields note={data.mine.note} doneOn={data.mine.doneOn} />
+					<button>Save</button>
 				</form>
-			</details>
+				<a class="button primary" href="{base}/rank/{data.item.id}">Re-rank</a>
+				<details>
+					<summary>Remove from my list</summary>
+					<p class="muted">Your note and date for it go too.</p>
+					<form method="post" action="?/remove" class="stack" {@attach enhance()}>
+						<button class="danger">Yes, remove it</button>
+					</form>
+				</details>
+			</div>
+		{/if}
+	{:else if open}
+		<div class="row">
+			<a class="button primary" href="{base}/rank/{data.item.id}">Rank it</a>
+			<form
+				method="post"
+				action={data.wanted ? '?/unwant' : '?/want'}
+				class="stack"
+				{@attach enhance()}
+			>
+				<button>
+					{data.wanted ? `Remove from ${data.topic.wantLabel}` : data.topic.wantLabel}
+				</button>
+			</form>
 		</div>
 	{/if}
-{:else if open}
-	<div class="row">
-		<a class="button primary" href="{base}/rank/{data.item.id}">Rank it</a>
-		<form
-			method="post"
-			action={data.wanted ? '?/unwant' : '?/want'}
-			class="stack"
-			{@attach enhance()}
-		>
-			<button>{data.wanted ? `Remove from ${data.topic.wantLabel}` : data.topic.wantLabel}</button>
-		</form>
-	</div>
-{/if}
 
-{#if data.others.length}
-	<h2>Others</h2>
-	<ul class="plain">
-		{#each data.others as { person, entry } (person.id)}
-			<li class="card">
-				<strong>{person.displayName}</strong>
-				<span class="muted">#{entry.rank} of {entry.total}</span>
-				{#if entry.score !== null}<span class="score">{formatScore(entry.score)}</span>{/if}
-				{#if entry.note}<span class="note">{entry.note}</span>{/if}
-				{#if entry.doneOn}<span class="note muted">{entry.doneOn}</span>{/if}
-			</li>
-		{/each}
-	</ul>
-{/if}
+	{#if data.others.length}
+		<h2>Others</h2>
+		<ul class="plain">
+			{#each data.others as { person, entry } (person.id)}
+				<li class="card">
+					<strong>{person.displayName}</strong>
+					<span class="muted">#{entry.rank} of {entry.total}</span>
+					{#if entry.score !== null}<span class="score">{formatScore(entry.score)}</span>{/if}
+					{#if entry.note}<span class="note">{entry.note}</span>{/if}
+					{#if entry.doneOn}<span class="note muted">{entry.doneOn}</span>{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
 
-{#if open}
-	<div class="section">
-		<details>
-			<summary>Edit details</summary>
-			<form method="post" action="?/edit" class="stack" {@attach keep()}>
-				<label>
-					Name
-					<input name="name" autocomplete="off" required defaultValue={data.item.name} />
-				</label>
-				{#each data.topic.fields as field (field.key)}
+	{#if open}
+		<div class="section">
+			<details>
+				<summary>Edit details</summary>
+				<form method="post" action="?/edit" class="stack" {@attach keep()}>
 					<label>
-						{field.label}
-						<input
-							name="field.{field.key}"
-							autocomplete="off"
-							inputmode={field.type === 'number' ? 'decimal' : 'text'}
-							defaultValue={String(fieldValue(data.item.fields, field.key) ?? '')}
-							disabled={supplied.includes(field.key)}
-						/>
+						Name
+						<input name="name" autocomplete="off" required defaultValue={data.item.name} />
 					</label>
-				{/each}
-				{#if supplied.length}
-					<p class="muted">{fromTmdb(supplied)}</p>
-				{/if}
-				<button>Save details</button>
-			</form>
-		</details>
-		{#if data.canFind}
-			<details open={Boolean(search)}>
-				<summary>Find on TMDB</summary>
-				<form method="post" action="?/find" class="stack" {@attach keep()}>
-					<label>
-						Search TMDB
-						<input
-							name="query"
-							autocomplete="off"
-							required
-							maxlength="400"
-							defaultValue={search?.query ?? data.item.name}
-						/>
-					</label>
-					<button>Search</button>
-				</form>
-				{#if search}
-					{#if search.problem}
-						<p class="muted">{search.problem}</p>
-					{:else if !search.found.length}
-						<p class="muted" role="status">No films found.</p>
+					{#each data.topic.fields as field (field.key)}
+						<label>
+							{field.label}
+							<input
+								name="field.{field.key}"
+								autocomplete="off"
+								inputmode={field.type === 'number' ? 'decimal' : 'text'}
+								defaultValue={String(fieldValue(data.item.fields, field.key) ?? '')}
+								disabled={supplied.includes(field.key)}
+							/>
+						</label>
+					{/each}
+					{#if supplied.length}
+						<p class="muted">{fromTmdb(supplied)}</p>
 					{/if}
-					<form method="post" action="?/link" {@attach enhance()}>
-						<ul class="plain found" data-testid="found">
-							{#each search.found as film (film.tmdbId)}
-								<li>
-									<button class="entry" name="tmdbId" value={film.tmdbId}>
-										<Poster path={film.posterPath} />
-										<span class="grow">
-											<strong>{film.title}</strong>
-											<small>
-												{[film.year, film.originalTitle]
-													.filter((part) => part !== null)
-													.join(' · ')}
-											</small>
-										</span>
-									</button>
-								</li>
-							{/each}
-						</ul>
+					<button>Save details</button>
+				</form>
+			</details>
+			{#if data.canFind}
+				<details open={Boolean(search)}>
+					<summary>Find on TMDB</summary>
+					<form method="post" action="?/find" class="stack" {@attach keep()}>
+						<label>
+							Search TMDB
+							<input
+								name="query"
+								autocomplete="off"
+								required
+								maxlength="400"
+								defaultValue={search?.query ?? data.item.name}
+							/>
+						</label>
+						<button>Search</button>
 					</form>
-				{/if}
-			</details>
-		{:else if linked}
-			<details>
-				<summary>Unlink from TMDB</summary>
-				<p class="muted">
-					The poster goes, and so do the release year and director that came from TMDB. Any you had
-					typed come back.
-				</p>
-				<form method="post" action="?/unlink" class="stack" {@attach enhance()}>
-					<button>Yes, unlink it</button>
-				</form>
-			</details>
-		{/if}
-		{#if data.canDelete}
-			<details>
-				<summary class="danger">Delete item</summary>
-				<p class="muted">This takes it off everyone's lists for good.</p>
-				<form method="post" action="?/delete" class="stack" {@attach enhance()}>
-					<button class="danger">Yes, delete it</button>
-				</form>
-			</details>
-		{/if}
-	</div>
-{/if}
+					{#if search}
+						{#if search.problem}
+							<p class="muted">{search.problem}</p>
+						{:else if !search.found.length}
+							<p class="muted" role="status">No films found.</p>
+						{/if}
+						<form method="post" action="?/link" {@attach enhance()}>
+							<ul class="plain found" data-testid="found">
+								{#each search.found as film (film.tmdbId)}
+									<li>
+										<button class="entry" name="tmdbId" value={film.tmdbId}>
+											<Poster path={film.posterPath} />
+											<span class="grow">
+												<strong>{film.title}</strong>
+												<small>
+													{[film.year, film.originalTitle]
+														.filter((part) => part !== null)
+														.join(' · ')}
+												</small>
+											</span>
+										</button>
+									</li>
+								{/each}
+							</ul>
+						</form>
+					{/if}
+				</details>
+			{:else if linked}
+				<details>
+					<summary>Unlink from TMDB</summary>
+					<p class="muted">
+						The poster goes, and so do the release year and director that came from TMDB. Any you
+						had typed come back.
+					</p>
+					<form method="post" action="?/unlink" class="stack" {@attach enhance()}>
+						<button>Yes, unlink it</button>
+					</form>
+				</details>
+			{/if}
+			{#if data.canDelete}
+				<details>
+					<summary class="danger">Delete item</summary>
+					<p class="muted">This takes it off everyone's lists for good.</p>
+					<form method="post" action="?/delete" class="stack" {@attach enhance()}>
+						<button class="danger">Yes, delete it</button>
+					</form>
+				</details>
+			{/if}
+		</div>
+	{/if}
+{/key}
 
 <style>
 	.section {
