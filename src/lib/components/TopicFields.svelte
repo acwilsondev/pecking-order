@@ -49,7 +49,9 @@
 		TMDB needs a key. <a class="link" href="/admin/connections">Set it up under Connections</a>
 	</p>
 {:else}
-	<p class="muted">With TMDB, films can be picked from a search, and get Year and Director.</p>
+	<p class="muted">
+		With TMDB, films can be picked from a search, and get Release year and Director.
+	</p>
 {/if}
 <p class="muted">Extra fields, such as city or year. Clear a name to remove the field.</p>
 {#each { length: rows }, i (i)}

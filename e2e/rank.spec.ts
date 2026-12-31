@@ -61,7 +61,7 @@ test('rank five restaurants and see their order and scores', async ({ page, user
 
 	await page.getByLabel('Note').fill('Order the noodles.');
 	await page.getByLabel('Date').fill('2026-03-14');
-	await page.getByRole('button', { name: 'Save note' }).click();
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.getByRole('status')).toContainText('Saved');
 
 	await page.getByRole('link', { name: 'Back to Restaurants' }).click();

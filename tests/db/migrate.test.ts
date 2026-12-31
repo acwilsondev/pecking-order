@@ -35,7 +35,7 @@ describe('migrations', () => {
 			name: 'Movies',
 			doneLabel: 'Watched',
 			wantLabel: 'Want to watch',
-			fields: [{ key: 'year', label: 'Year', type: 'number' }]
+			fields: [{ key: 'year', label: 'Release year', type: 'number' }]
 		});
 	});
 

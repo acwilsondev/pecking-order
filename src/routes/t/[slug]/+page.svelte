@@ -5,10 +5,21 @@
 	import Poster from '#lib/components/Poster.svelte';
 	import RankedList from '#lib/components/RankedList.svelte';
 	import TimeZone from '#lib/components/TimeZone.svelte';
+	import { rankedAgo } from '#lib/dates.ts';
 	import { formatScore, subtitle } from '#lib/format.ts';
 
 	let { data, form } = $props();
 
+	// The browser's own zone, when the server did not know it.
+	let zone = $state('');
+	const ranked = $derived(
+		zone
+			? data.ranked?.map((entry) => ({
+					...entry,
+					ago: rankedAgo(entry.rankedAt, data.now!, zone)
+				}))
+			: data.ranked
+	);
 	const base = $derived(`/t/${data.topic.slug}`);
 	const open = $derived(!data.topic.archived);
 	const posters = $derived(data.topic.source === 'tmdb');
@@ -45,11 +56,14 @@
 
 <Message {form} />
 
-{#if data.tab === 'done' && data.ranked}
-	<TimeZone used={data.timeZone!} />
+{#if data.tab === 'done' && data.ranked && ranked}
+	<TimeZone used={data.timeZone!} differs={(own) => (zone = own)} />
+	{#if data.arena}
+		<a class="button arena" href="{base}/arena">You sure?</a>
+	{/if}
 	<Filters filters={data.filters} tab="done" sort={data.total ? data.sort : undefined} />
-	{#if data.ranked.length}
-		<RankedList entries={data.ranked} fields={data.topic.fields} slug={data.topic.slug} {posters} />
+	{#if ranked.length}
+		<RankedList entries={ranked} fields={data.topic.fields} slug={data.topic.slug} {posters} />
 	{:else if data.total}
 		<p class="empty">Nothing matches. Set a filter back to All.</p>
 	{:else}
@@ -174,6 +188,11 @@
 	.tabs a[aria-current] {
 		color: var(--accent);
 		border-color: var(--accent);
+	}
+
+	.arena {
+		display: flex;
+		margin-bottom: 12px;
 	}
 
 	.name {

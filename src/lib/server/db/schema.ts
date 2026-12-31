@@ -22,6 +22,21 @@ const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull(
 export const bucketEnum = pgEnum('bucket', ['liked', 'fine', 'disliked']);
 export const resultEnum = pgEnum('result', ['new', 'existing', 'tie']);
 
+/** What an arena answer changed. Its matchup holds the lower of the pair as `itemId`. */
+export type ArenaRecord = {
+	topicId: string;
+	bucket: 'liked' | 'fine' | 'disliked';
+	/** The lower item's position in its group before and after the answer. */
+	from: number;
+	to: number;
+	/** Each item's ranking date before the answer, as the database writes it. */
+	rankedAt: { item: string; opponent: string };
+	/** The list right after the answer: it can be taken back only while it is still so. */
+	after: string;
+	/** The move as it was told, by rank across the whole list. */
+	move: { from: number; to: number } | null;
+};
+
 export const users = pgTable('users', {
 	id: id(),
 	username: text('username').notNull().unique(),
@@ -143,7 +158,9 @@ export const matchups = pgTable('matchups', {
 	itemId: itemId(),
 	opponentId: itemId('opponent_id'),
 	result: resultEnum('result').notNull(),
-	createdAt: createdAt()
+	createdAt: createdAt(),
+	/** Set on an answer from the "You sure?" arena: what taking it back needs. */
+	arena: jsonb('arena').$type<ArenaRecord>()
 });
 
 export type User = typeof users.$inferSelect;

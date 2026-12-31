@@ -44,7 +44,7 @@ test('add a film from TMDB, rank it, and see its poster', async ({ page, app, us
 
 	await suggestions.getByRole('button', { name: /Sand Planet 1984/ }).click();
 	await expect(page.getByTestId('chosen')).toContainText('1984');
-	await expect(page.getByLabel('Year')).toHaveCount(0);
+	await expect(page.getByLabel('Release year')).toHaveCount(0);
 	await expectPhoneFriendly(page);
 	await shot(page, '21-chosen-film');
 	await page.getByRole('button', { name: 'Rank it' }).click();
@@ -72,7 +72,7 @@ test('add a film from TMDB, rank it, and see its poster', async ({ page, app, us
 	await page.goto(`/t/movies/item/${film!.id}`);
 	await expect(posters(page.getByRole('main'))).toHaveCount(1);
 	await page.getByText('Edit details').click();
-	await expect(page.getByLabel('Year')).toBeDisabled();
+	await expect(page.getByLabel('Release year')).toBeDisabled();
 	await expect(page.getByLabel('Director')).toBeDisabled();
 	await page.getByLabel('Name').fill('Sand Planet (old)');
 	await page.getByRole('button', { name: 'Save details' }).click();
@@ -84,9 +84,9 @@ test('add a film from TMDB, rank it, and see its poster', async ({ page, app, us
 	await shot(page, '26b-unlink');
 	await page.getByRole('button', { name: 'Yes, unlink it' }).click();
 	await expect(page.getByRole('status')).toContainText('Unlinked');
-	await expect(page.getByLabel('Year')).toBeEnabled();
+	await expect(page.getByLabel('Release year')).toBeEnabled();
 	// TMDB's year and director went with the film.
-	await expect(page.getByLabel('Year')).toHaveValue('');
+	await expect(page.getByLabel('Release year')).toHaveValue('');
 	await expect(page.getByLabel('Director')).toHaveValue('');
 });
 
@@ -158,14 +158,45 @@ test('only what TMDB supplied is locked', async ({ page, app, user, tmdb }) => {
 
 	await page.goto(`/t/movies/item/${item.id}`);
 	await page.getByText('Edit details').click();
-	await expect(page.getByLabel('Year')).toBeDisabled();
+	await expect(page.getByLabel('Release year')).toBeDisabled();
 	await expect(page.getByLabel('Director')).toBeEnabled();
-	await expect(page.getByText('Year comes from TMDB.')).toBeVisible();
+	await expect(page.getByText('Release year comes from TMDB.')).toBeVisible();
 	await expectPhoneFriendly(page);
 	await shot(page, '33-partly-locked');
 	await page.getByLabel('Director').fill('Another Person');
 	await page.getByRole('button', { name: 'Save details' }).click();
 	await expect(page.getByRole('status')).toContainText('Saved');
+});
+
+test('a typed release year gives way on screen to the film’s, and comes back', async ({
+	page,
+	app,
+	user,
+	tmdb
+}) => {
+	process.env.TMDB_TEST_BASE_URL = tmdb.url;
+	await enableTmdb(app.db);
+	await seedItem(app.db, user, 'Sand Planet', {}, 'movies');
+	const [item] = await app.db.select().from(items);
+	await page.goto(`/t/movies/item/${item!.id}`);
+	const year = page.getByLabel('Release year');
+	await page.getByText('Edit details').click();
+	await year.fill('1999');
+	await page.getByRole('button', { name: 'Save details' }).click();
+	await expect(page.getByRole('status')).toHaveText('Saved.');
+
+	await page.getByText('Find on TMDB').click();
+	await page.getByRole('button', { name: 'Search', exact: true }).click();
+	await page.getByRole('button', { name: /Sand Planet 2021/ }).click();
+	await expect(page.getByRole('status')).toContainText('Linked');
+	await expect(year).toBeDisabled();
+	await expect(year).toHaveValue('2021');
+
+	await page.getByText('Unlink from TMDB').click();
+	await page.getByRole('button', { name: 'Yes, unlink it' }).click();
+	await expect(page.getByRole('status')).toContainText('Unlinked');
+	await expect(year).toBeEnabled();
+	await expect(year).toHaveValue('1999');
 });
 
 test('a topic without a source looks as it did', async ({ page, app, user }) => {

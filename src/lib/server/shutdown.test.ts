@@ -78,6 +78,33 @@ describe('connections with no request under way', () => {
 	}, 3000);
 });
 
+// A browser keeps its connection after an answer, for longer than stopping should take.
+describe('a kept connection', () => {
+	const KEPT = 'GET / HTTP/1.1\r\nHost: localhost\r\n\r\n';
+
+	it('is closed once the response under way on it has finished', async () => {
+		const { connections, open, close } = await serve();
+		const client = await open(KEPT);
+		const began = Date.now();
+
+		connections.dropWaiting();
+		await close();
+
+		expect(await client.response()).toContain('answered');
+		expect(Date.now() - began).toBeLessThan(2000);
+	}, 10_000);
+
+	it('is closed only after the last of the responses asked for on it', async () => {
+		const { connections, open, close } = await serve();
+		const client = await open(KEPT + KEPT);
+
+		connections.dropWaiting();
+		await close();
+
+		expect((await client.response()).match(/answered/g)).toHaveLength(2);
+	}, 10_000);
+});
+
 describe('requests under way', () => {
 	const later = <T>(ms: number, value: T) =>
 		new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));

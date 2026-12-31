@@ -2,7 +2,7 @@
 	import Poster from './Poster.svelte';
 	import { formatScore, subtitle } from '#lib/format.ts';
 	import type { FieldDef } from '#lib/server/db/schema.ts';
-	import type { RankedEntry } from '#lib/server/rankings.ts';
+	import type { OthersEntry } from '#lib/server/rankings.ts';
 
 	let {
 		entries,
@@ -11,7 +11,7 @@
 		posters = false
 	}: {
 		/** `ago` says when it was ranked; only your own list has it. */
-		entries: (RankedEntry & { ago?: string })[];
+		entries: (OthersEntry & { ago?: string })[];
 		fields: FieldDef[];
 		slug: string;
 		posters?: boolean;

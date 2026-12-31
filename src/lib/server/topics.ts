@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { asc, eq } from 'drizzle-orm';
 import { getConnection } from './connections.ts';
 import type { Db } from './db/index.ts';
-import { topics, type FieldDef, type Topic } from './db/schema.ts';
+import { items, topics, type FieldDef, type Topic } from './db/schema.ts';
 import { InputError, NotFound } from './errors.ts';
 import { cleanText, isId } from './input.ts';
 
@@ -20,7 +21,7 @@ const MAX_FIELDS = 8;
 
 /** The fields a film's details are kept in, under the topic's own field keys. */
 export const SOURCE_FIELDS: FieldDef[] = [
-	{ key: 'year', label: 'Year', type: 'number' },
+	{ key: 'year', label: 'Release year', type: 'number' },
 	{ key: 'director', label: 'Director', type: 'text' }
 ];
 
@@ -94,7 +95,7 @@ function withSourceFields(fields: FieldDef[], turningOn: boolean): FieldDef[] {
 	}
 	if (fields.length + missing.length > MAX_FIELDS) {
 		throw new InputError(
-			`TMDB needs fields for Year and Director, and a topic can have ${MAX_FIELDS} at most. Remove a field first.`
+			`TMDB needs fields for Release year and Director, and a topic can have ${MAX_FIELDS} at most. Remove a field first.`
 		);
 	}
 	for (const { label } of missing) {
@@ -140,11 +141,88 @@ export async function saveTopic(db: Db, input: TopicInput, id?: string): Promise
 	return created!;
 }
 
-/** Turns TMDB on for a topic as it stands, with the same checks as saving it from its form. */
-export async function useTmdb(db: Db, id: string): Promise<Topic> {
-	const topic = await getTopic(db, id);
-	assertOpen(topic);
-	return saveTopic(db, { ...topic, source: 'tmdb' }, topic.id);
+/** What taking "turn on TMDB" back needs to know about how things were. */
+export type TmdbUndo = {
+	/** The keys of the fields that turning it on added. */
+	added: string[];
+	/** What items already held that the undo must not take for something done since. */
+	had: string[];
+};
+
+/** A mark for each film linked in the topic, and for each value in one of those fields. */
+async function held(db: Db, topicId: string, keys: string[]): Promise<string[]> {
+	const rows = await db
+		.select({ id: items.id, sourceId: items.sourceId, fields: items.fields })
+		.from(items)
+		.where(eq(items.topicId, topicId));
+	const mark = (...parts: unknown[]) =>
+		createHash('sha256').update(JSON.stringify(parts)).digest('base64url').slice(0, 16);
+	return rows.flatMap(({ id, sourceId, fields }) => [
+		...(sourceId ? [mark(id, 'linked', sourceId)] : []),
+		...keys.filter((key) => Object.hasOwn(fields, key)).map((key) => mark(id, key, fields[key]))
+	]);
+}
+
+/** The topic, held against every change to it and to its items until the transaction ends. */
+async function lockedTopic(tx: Db, id: string): Promise<Topic> {
+	if (isId(id)) await tx.select().from(topics).where(eq(topics.id, id)).for('update');
+	return getTopic(tx, id);
+}
+
+/**
+ * Turns TMDB on for a topic as it stands, with the same checks as saving it from its form.
+ * `undo` is null when it was on already.
+ */
+export async function useTmdb(
+	db: Db,
+	id: string
+): Promise<{ topic: Topic; undo: TmdbUndo | null }> {
+	return db.transaction(async (tx) => {
+		const before = await lockedTopic(tx, id);
+		assertOpen(before);
+		const topic = await saveTopic(tx, { ...before, source: 'tmdb' }, before.id);
+		if (before.source) return { topic, undo: null };
+		const added = topic.fields
+			.map((f) => f.key)
+			.filter((key) => !before.fields.some((f) => f.key === key));
+		return { topic, undo: { added, had: await held(tx, topic.id, added) } };
+	});
+}
+
+/**
+ * Turns TMDB off again and removes the fields that turning it on added. Refused, with nothing
+ * changed, if anything has been typed or linked since that this would take away.
+ */
+export async function undoTmdb(db: Db, id: string, undo: TmdbUndo): Promise<Topic> {
+	return db.transaction(async (tx) => {
+		const topic = await lockedTopic(tx, id);
+		assertOpen(topic);
+		if (!topic.source) throw new InputError(`TMDB is already off for ${topic.name}.`);
+		// It came back through the browser: only the source's own fields can have been added.
+		if (!undo.added.every((key) => SOURCE_FIELDS.some((f) => f.key === key))) {
+			throw new InputError('That can’t be undone here. Change it under Topics.');
+		}
+		for (const wanted of SOURCE_FIELDS.filter((f) => undo.added.includes(f.key))) {
+			const now = topic.fields.find((f) => f.key === wanted.key);
+			if (now?.label !== wanted.label || now.type !== wanted.type) {
+				throw new InputError(
+					`The fields of ${topic.name} have changed since, so nothing was undone. Change it under Topics.`
+				);
+			}
+		}
+		const had = new Set(undo.had);
+		if ((await held(tx, topic.id, undo.added)).some((mark) => !had.has(mark))) {
+			throw new InputError(
+				`Something has been typed or linked in ${topic.name} since, so nothing was undone. You can change its source under Topics.`
+			);
+		}
+		const [updated] = await tx
+			.update(topics)
+			.set({ source: null, fields: topic.fields.filter((f) => !undo.added.includes(f.key)) })
+			.where(eq(topics.id, topic.id))
+			.returning();
+		return updated!;
+	});
 }
 
 export async function setTopicArchived(db: Db, id: string, archived: boolean): Promise<void> {

@@ -78,12 +78,13 @@ export async function createItem(
 	assertOpen(topic);
 	const name = cleanText(input.name, 'The name', 200);
 	const key = nameKey(name);
-	const fields = mergeFields(topic.fields, input.fields);
 
 	return db.transaction(async (tx) => {
 		// Two adds of one name at once (a double tap) must not both see it as new.
 		await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`item:${topic.id}:${key}`}))`);
 		await assertStillOpen(tx, topic.id);
+		// Read again now that it is held: its fields may have changed while we waited.
+		const fields = mergeFields((await getTopic(tx, topic.id)).fields, input.fields);
 		if (!input.confirmedNew) {
 			const matches = await findExact(tx, topic.id, name);
 			if (matches.length) return { kind: 'exists' as const, matches };
@@ -107,11 +108,13 @@ export async function updateItem(
 	const name = cleanText(input.name, 'The name', 200);
 	return db.transaction(async (tx) => {
 		await assertStillOpen(tx, topic.id);
+		// Read again now that it is held: its fields may have changed while we waited.
+		const { fields: defs } = await getTopic(tx, topic.id);
 		// Held, so that a link or a refresh can't change the fields between reading and writing.
 		const [stored] = await tx.select().from(items).where(eq(items.id, item.id)).for('update');
 		if (!stored) throw new NotFound('No such item.');
 		assertSourceFieldsKept(input.fields, stored);
-		const fields = mergeFields(topic.fields, input.fields, stored.fields);
+		const fields = mergeFields(defs, input.fields, stored.fields);
 		const [updated] = await tx
 			.update(items)
 			.set({ name, nameKey: nameKey(name), fields })

@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { applyAction, deserialize, enhance } from '$app/forms';
+	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import DetailsFields from '#lib/components/DetailsFields.svelte';
 	import Message from '#lib/components/Message.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import { formatScore } from '#lib/format.ts';
+	import { postAction } from '#lib/post-action.ts';
 	import { answer, opponentIndex, start, type Bucket, type Result } from '#lib/ranking/engine.ts';
 
 	let { data, form } = $props();
@@ -66,43 +67,19 @@
 		const body = new FormData();
 		body.set('bucket', bucket);
 		body.set('answers', JSON.stringify(results));
-		let response: Response;
-		let text: string;
-		try {
-			response = await fetch('?/save', {
-				method: 'POST',
-				body,
-				headers: { 'x-sveltekit-action': 'true', accept: 'application/json' }
-			});
-			text = await response.text();
-		} catch {
-			return fail("The server couldn't be reached. Your answers are still here.", true);
+		const posted = await postAction<{ stale: true } | { placed: Placed }>('?/save', body);
+		if (posted.kind === 'redirected') return;
+		if (posted.kind === 'failed') {
+			const kept = posted.retry ? ' Your answers are still here.' : '';
+			return fail(posted.message + kept, posted.retry);
 		}
-
-		let result: ReturnType<typeof deserialize>;
-		try {
-			result = deserialize(text);
-		} catch {
-			// Not an answer from the app: a proxy's error page, say.
-			return fail('The server had a problem. Your answers are still here.', true);
-		}
-		if (result.type === 'redirect') return await applyAction(result);
-		if (result.type === 'failure') {
-			return fail(String(result.data?.message ?? "That couldn't be saved."), false);
-		}
-		if (result.type === 'error') {
-			const status = result.status ?? response.status;
-			return status >= 500
-				? fail('The server had a problem. Your answers are still here.', true)
-				: fail(result.error?.message ?? "That couldn't be saved.", false);
-		}
-		if (result.data?.stale) {
+		if ('stale' in posted.data) {
 			await refreshAll();
 			problem = 'Your list changed. Start this one again.';
 			results = [];
 			step = 'feeling';
 		} else {
-			placed = result.data!.placed as Placed;
+			placed = posted.data.placed;
 			step = 'done';
 		}
 	}
@@ -182,7 +159,7 @@
 		)}
 	>
 		<DetailsFields note={placed.note} doneOn={placed.doneOn} />
-		<button>Save note</button>
+		<button>Save</button>
 	</form>
 	<div class="stack after">
 		<a class="button primary" href="/t/{data.topic.slug}">Back to {data.topic.name}</a>

@@ -10,6 +10,7 @@ import {
 	otherRankers,
 	rankedList,
 	removeRanking,
+	undated,
 	updateRankingDetails
 } from '#lib/server/rankings.ts';
 import { addWant, removeWant, wantList } from '#lib/server/wants.ts';
@@ -39,7 +40,7 @@ export const load: PageServerLoad = async ({ cookies, locals, params }) => {
 		timeZone,
 		wanted: (await wantList(db, user.id, topic.id)).some((w) => w.id === item.id),
 		others: await Promise.all(
-			others.map(async (person) => ({ person, entry: (await entryOf(person.id))! }))
+			others.map(async (person) => ({ person, entry: undated((await entryOf(person.id))!) }))
 		),
 		canDelete,
 		canFind: !item.source && (await canSearch(db, topic))

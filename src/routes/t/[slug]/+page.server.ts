@@ -5,7 +5,7 @@ import { compare } from '#lib/server/compare.ts';
 import { getDb } from '#lib/server/db/app.ts';
 import { attempt, requireUser, text } from '#lib/server/http.ts';
 import { itemOf, topicOr404 } from '#lib/server/pages.ts';
-import { otherRankers, rankedList, type RankedEntry } from '#lib/server/rankings.ts';
+import { otherRankers, rankedList, undated, type RankedEntry } from '#lib/server/rankings.ts';
 import { removeWant, wantList } from '#lib/server/wants.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -54,7 +54,14 @@ export const load: PageServerLoad = async ({ cookies, locals, params, url }) => 
 					compare(db, user.id, person.id, topic.id)
 				])
 			: [[], []];
-		return { topic, tab, people, person, theirs, shared };
+		return {
+			topic,
+			tab,
+			people,
+			person,
+			theirs: theirs.map(undated),
+			shared: shared.map(({ item, a, b }) => ({ item, a: undated(a), b: undated(b) }))
+		};
 	}
 
 	if (tab === 'want') {
@@ -88,7 +95,10 @@ export const load: PageServerLoad = async ({ cookies, locals, params, url }) => 
 		filters: active,
 		sort,
 		timeZone,
+		now,
 		total: all.length,
+		// Two in one group, whatever the filters show.
+		arena: !topic.archived && new Set(all.map((entry) => entry.bucket)).size < all.length,
 		ranked: shown.map((entry) => ({ ...entry, ago: rankedAgo(entry.rankedAt, now, timeZone) }))
 	};
 };

@@ -50,6 +50,20 @@
       "when": 1798684570799,
       "tag": "0006_ranked_at",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798735075609,
+      "tag": "0007_arena",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798736317010,
+      "tag": "0008_release_year",
+      "breakpoints": true
     }
   ]
 }

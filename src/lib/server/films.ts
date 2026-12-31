@@ -154,6 +154,9 @@ export async function addFromTmdb(
 		// The same lock as adding by hand, so both see each other's item.
 		await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`item:${topic.id}:${key}`}))`);
 		await assertStillOpen(tx, topic.id);
+		// Read again now that it is held: TMDB may have been turned off while we waited.
+		const held = await getTopic(tx, topic.id);
+		assertTakesFilms(held);
 		const linked = await findLinked(tx, topic.id, film.tmdbId);
 		if (linked) return { kind: 'existing' as const, item: linked };
 		if (!confirmedNew) {
@@ -169,12 +172,7 @@ export async function addFromTmdb(
 				createdBy: userId,
 				source: 'tmdb',
 				sourceId: `${film.tmdbId}`,
-				...filmValues(
-					topic,
-					film,
-					{ fields: {}, sourceFields: null, typedFields: null },
-					new Date()
-				)
+				...filmValues(held, film, { fields: {}, sourceFields: null, typedFields: null }, new Date())
 			})
 			.returning();
 		return { kind: 'created' as const, item: item! };
@@ -204,6 +202,8 @@ export async function linkItem(db: Db, itemId: string, tmdbId: number): Promise<
 	return db.transaction(async (tx) => {
 		await lockFilm(tx, topic.id, film.tmdbId);
 		await assertStillOpen(tx, topic.id);
+		const held = await getTopic(tx, topic.id);
+		assertTakesFilms(held);
 		const taken = await findLinked(tx, topic.id, film.tmdbId);
 		if (taken && taken.id !== item.id) throw alreadyOn(taken);
 		const [stored] = await tx.select().from(items).where(eq(items.id, item.id)).for('update');
@@ -214,7 +214,7 @@ export async function linkItem(db: Db, itemId: string, tmdbId: number): Promise<
 			.set({
 				source: 'tmdb',
 				sourceId: `${film.tmdbId}`,
-				...filmValues(topic, film, stored, new Date())
+				...filmValues(held, film, stored, new Date())
 			})
 			.where(eq(items.id, item.id))
 			.returning();
