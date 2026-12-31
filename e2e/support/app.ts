@@ -8,10 +8,18 @@ import { createUser } from '#lib/server/auth/users.ts';
 import { createDb, type Db } from '#lib/server/db/index.ts';
 import type { User } from '#lib/server/db/schema.ts';
 import { freePort } from '../../tests/support/port';
+import { startFakeTmdb, type FakeTmdb } from '../../tests/support/tmdb';
 
 export { expect };
 
 export const PASSWORD = 'correct horse battery';
+
+/** A made-up poster, coloured by its file name so films can be told apart. */
+function poster(url: string): string {
+	const hue =
+		[...url.slice(url.lastIndexOf('/'))].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 360;
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="92" height="138"><rect width="92" height="138" fill="hsl(${hue} 45% 40%)"/><circle cx="46" cy="52" r="24" fill="hsl(${hue} 60% 70%)"/></svg>`;
+}
 
 export type App = { url: string; db: Db };
 
@@ -25,9 +33,21 @@ async function emptyDatabase(): Promise<string> {
 	return url.toString();
 }
 
-export const test = base.extend<{ app: App; user: User }>({
+export const test = base.extend<{ tmdb: FakeTmdb; app: App; user: User }>({
 	// eslint-disable-next-line no-empty-pattern
-	app: async ({}, use) => {
+	tmdb: async ({}, use) => {
+		const fake = await startFakeTmdb();
+		await use(fake);
+		await fake.close();
+	},
+	// Posters come from TMDB's image server, which tests never call either.
+	context: async ({ context }, use) => {
+		await context.route('https://image.tmdb.org/**', (route) =>
+			route.fulfill({ contentType: 'image/svg+xml', body: poster(route.request().url()) })
+		);
+		await use(context);
+	},
+	app: async ({ tmdb }, use) => {
 		const databaseUrl = await emptyDatabase();
 		const port = await freePort();
 		const url = `http://127.0.0.1:${port}`;
@@ -37,7 +57,8 @@ export const test = base.extend<{ app: App; user: User }>({
 				DATABASE_URL: databaseUrl,
 				ORIGIN: url,
 				HOST: '127.0.0.1',
-				PORT: String(port)
+				PORT: String(port),
+				TMDB_TEST_BASE_URL: tmdb.url
 			},
 			stdio: ['ignore', 'ignore', 'pipe']
 		});

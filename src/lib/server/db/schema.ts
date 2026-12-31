@@ -51,7 +51,17 @@ export const topics = pgTable('topics', {
 	wantLabel: text('want_label').notNull(),
 	fields: jsonb('fields').$type<FieldDef[]>().notNull().default([]),
 	archived: boolean('archived').notNull().default(false),
+	/** Where new items can come from, besides typing them. */
+	source: text('source', { enum: ['tmdb'] }),
 	createdAt: createdAt()
+});
+
+export const connections = pgTable('connections', {
+	provider: text('provider').primaryKey(),
+	apiKey: text('api_key').notNull(),
+	status: text('status', { enum: ['ok', 'refused', 'unreachable'] }).notNull(),
+	checkedAt: timestamp('checked_at', { withTimezone: true }),
+	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 });
 
 export const items = pgTable(

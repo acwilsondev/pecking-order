@@ -30,7 +30,7 @@
 						)}
 					>
 						<input type="hidden" name="id" value={topic.id} />
-						<TopicFields {topic} />
+						<TopicFields {topic} tmdbReady={data.tmdbReady} />
 						<button>Save {topic.name}</button>
 					</form>
 					<form method="post" action="?/archive" class="stack" {@attach enhance()}>
@@ -50,7 +50,7 @@
 <details data-testid="new-topic">
 	<summary>Add a topic</summary>
 	<form method="post" action="?/save" class="stack" {@attach enhance()}>
-		<TopicFields />
+		<TopicFields tmdbReady={data.tmdbReady} />
 		<button class="primary">Add topic</button>
 	</form>
 </details>

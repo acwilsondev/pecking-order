@@ -46,11 +46,11 @@
 - [x] Add screen: suggestions from 2 characters, after a 250 ms pause, and older answers never replace newer ones. Works by keyboard and screen reader. A ranked suggestion opens the item; any other goes to rank or save for later. "Add … by hand" is always offered.
 
 ### Task 2: Admin → Connections
-- [ ] `getConnection` returns `{ status, lastFour, checkedAt }` and never the key. A separate server-only function returns the key to `tmdb.ts`.
-- [ ] Save checks the key with TMDB first. Refused: not saved, old key kept. Unreachable: not saved, says to try again. Accept both kinds TMDB issues, the short API key and the long read access token; check in its docs how each is sent.
-- [ ] Replace and Remove. Remove asks first and says what happens to films.
-- [ ] Topic form: Source is None or TMDB. TMDB is disabled without a key and links to Connections.
-- [ ] Tests: non-admins get 403 on load and every action; page data, HTML and captured logs never contain the key.
+- [x] `getConnection` returns `{ status, lastFour, checkedAt }` and never the key. A separate server-only function returns the key to `tmdb.ts`.
+- [x] Save checks the key with TMDB first. Refused: not saved, old key kept. Unreachable: not saved, says to try again. Accept both kinds TMDB issues, the short API key and the long read access token; check in its docs how each is sent.
+- [x] Replace and Remove. Remove asks first and says what happens to films.
+- [x] Topic form: Source is None or TMDB. TMDB is disabled without a key and links to Connections.
+- [x] Tests: non-admins get 403 on load and every action; page data, HTML and captured logs never contain the key.
 
 ### Task 3: TMDB client
 - [ ] `createTmdb({ baseUrl, key, fetch })` with `check()`, `search(query)`, `film(id)`. Typed errors: refused, busy (429, honouring Retry-After), unavailable, not found. 5-second timeout. Check endpoints and fields against the current docs at developer.themoviedb.org.

@@ -1,0 +1,43 @@
+import { FAKE_KEY } from '../tests/support/tmdb';
+import { expect, expectPhoneFriendly, shot, test } from './support/app';
+
+test('set up TMDB under Admin and turn it on for a topic', async ({ page, user }) => {
+	expect(user.isAdmin).toBe(true);
+	await page.goto('/admin/topics');
+	await page.getByText('Edit Movies').click();
+	const movies = page.getByRole('listitem').filter({ hasText: 'Edit Movies' });
+	await expect(movies.getByRole('option', { name: 'TMDB' })).toBeDisabled();
+	await movies.getByRole('link', { name: 'Set it up under Connections' }).click();
+
+	await expect(page.getByRole('heading', { name: 'Connections' })).toBeVisible();
+	await expectPhoneFriendly(page);
+	await shot(page, '12-connections-empty');
+	await page.getByLabel('API key').fill('wrong-key-wrong-key-wrong-key');
+	await page.getByRole('button', { name: 'Check and save' }).click();
+	await expect(page.getByRole('alert')).toContainText('refused');
+
+	await page.getByLabel('API key').fill(FAKE_KEY);
+	await page.getByRole('button', { name: 'Check and save' }).click();
+	await expect(page.getByTestId('tmdb-status')).toHaveText('Connected, key ending in 4f2a');
+	await expect(page.getByLabel('New API key')).toHaveValue('');
+	await page.reload();
+	expect(await page.content()).not.toContain(FAKE_KEY);
+	await page.getByText('Remove the key').click();
+	await expectPhoneFriendly(page);
+	await shot(page, '13-connections');
+
+	await page.goto('/admin/topics');
+	await page.getByText('Edit Movies').click();
+	await movies.getByLabel('Source').selectOption('tmdb');
+	await movies.getByRole('button', { name: 'Save Movies' }).click();
+	await expect(page.getByRole('status')).toContainText('Saved Movies');
+	await expect(movies.getByRole('textbox', { name: 'Field 2 name' })).toHaveValue('Director');
+	await expectPhoneFriendly(page);
+	await shot(page, '14-topic-source');
+
+	await page.goto('/admin/connections');
+	await page.getByText('Remove the key').click();
+	await page.getByRole('button', { name: 'Yes, remove it' }).click();
+	await expect(page.getByRole('status')).toContainText('Removed');
+	await expect(page.getByTestId('tmdb-status')).toHaveCount(0);
+});
