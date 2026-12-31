@@ -41,3 +41,24 @@ test('set up TMDB under Admin and turn it on for a topic', async ({ page, user }
 	await expect(page.getByRole('status')).toContainText('Removed');
 	await expect(page.getByTestId('tmdb-status')).toHaveCount(0);
 });
+
+test('saving a key offers to turn TMDB on', async ({ page, user }) => {
+	expect(user.isAdmin).toBe(true);
+	await page.goto('/admin/connections');
+	await page.getByLabel('API key').fill(FAKE_KEY);
+	await page.getByRole('button', { name: 'Check and save' }).click();
+
+	await expect(page.getByText('No topic uses TMDB yet')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Turn on for Restaurants' })).toBeVisible();
+	await expectPhoneFriendly(page);
+	await shot(page, '42-connections-offer');
+
+	await page.getByRole('button', { name: 'Turn on for Movies' }).click();
+
+	await expect(page.getByRole('status')).toContainText('Movies now searches TMDB.');
+	await expect(page.getByRole('button', { name: 'Turn on for Movies' })).toHaveCount(0);
+	await expect(page.getByText('No topic uses TMDB yet')).toHaveCount(0);
+	await page.goto('/t/movies/add');
+	await page.getByLabel('Name').pressSequentially('sand');
+	await expect(page.getByRole('heading', { name: 'From TMDB' })).toBeVisible();
+});

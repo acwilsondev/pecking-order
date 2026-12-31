@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getApiKey, getConnection, removeApiKey, saveApiKey } from '#lib/server/connections.ts';
 import { closeDb, getDb } from '#lib/server/db/app.ts';
-import type { User } from '#lib/server/db/schema.ts';
-import { getTopic, saveTopic, type TopicInput } from '#lib/server/topics.ts';
+import { topics, type User } from '#lib/server/db/schema.ts';
+import { getTopic, saveTopic, setTopicArchived, type TopicInput } from '#lib/server/topics.ts';
 import * as page from '../../src/routes/admin/connections/+page.server';
 import * as topicsPage from '../../src/routes/admin/topics/+page.server';
 import { fakeEvent, outcome } from '../support/event';
@@ -198,5 +198,92 @@ describe('a topic’s source', () => {
 		expect((await getTopic(getDb(), topic.id)).source).toBeNull();
 		expect((await save(admin)).status).toBe(200);
 		expect((await getTopic(getDb(), topic.id)).source).toBe('tmdb');
+	});
+});
+
+describe('turning TMDB on from Connections', () => {
+	beforeEach(async () => {
+		await getDb().update(topics).set({ source: null, archived: false });
+	});
+
+	const use = (topic: string, user: User = admin) =>
+		outcome(() =>
+			(page.actions.use as (e: unknown) => unknown)(
+				fakeEvent('/admin/connections', { user, form: { topic } })
+			)
+		);
+	const offered = async () => {
+		const { data } = await load();
+		const { offers, used } = data as { offers: { name: string }[]; used: boolean };
+		return { names: offers.map((t) => t.name), used };
+	};
+	const topic = (name: string, fields = 0) =>
+		saveTopic(getDb(), {
+			name,
+			icon: '⭐',
+			doneLabel: 'Done',
+			wantLabel: 'Want',
+			fields: Array.from({ length: fields }, (_, i) => ({ label: `F${i}`, type: 'text' }))
+		});
+
+	it('offers nothing until a key is saved', async () => {
+		expect((await offered()).names).toEqual([]);
+	});
+
+	it('offers each open topic without a source, and says whether any uses it', async () => {
+		const shut = await topic('Shut');
+		await setTopicArchived(getDb(), shut.id, true);
+		await saveApiKey(getDb(), FAKE_KEY);
+		const movies = await starterTopic(database.db, 'movies');
+		const before = await offered();
+		expect(before.used).toBe(false);
+		expect(before.names).toContain(movies.name);
+		expect(before.names).toContain('Restaurants');
+		expect(before.names).not.toContain('Shut');
+
+		expect(await use(movies.id)).toMatchObject({
+			status: 200,
+			data: { done: `${movies.name} now searches TMDB.` }
+		});
+
+		const on = await getTopic(getDb(), movies.id);
+		expect(on).toMatchObject({ source: 'tmdb', name: movies.name, doneLabel: movies.doneLabel });
+		expect(on.fields.map((f) => f.key)).toEqual(['year', 'director']);
+		const after = await offered();
+		expect(after.used).toBe(true);
+		expect(after.names).not.toContain(movies.name);
+		expect(after.names).toContain('Restaurants');
+	});
+
+	it('does not count an archived topic as using it', async () => {
+		await saveApiKey(getDb(), FAKE_KEY);
+		const movies = await starterTopic(database.db, 'movies');
+		await use(movies.id);
+		await setTopicArchived(getDb(), movies.id, true);
+
+		expect((await offered()).used).toBe(false);
+	});
+
+	it('makes the same checks as the topic form', async () => {
+		const full = await topic('Full', 7);
+		const shut = await topic('Closed');
+		await setTopicArchived(getDb(), shut.id, true);
+		expect(await use(full.id)).toMatchObject({
+			status: 400,
+			data: { message: 'Add a TMDB key under Admin → Connections first.' }
+		});
+		await saveApiKey(getDb(), FAKE_KEY);
+
+		expect(await use(full.id)).toMatchObject({
+			status: 400,
+			data: { message: expect.stringContaining('8 at most') }
+		});
+		expect(await use(shut.id)).toMatchObject({
+			status: 400,
+			data: { message: expect.stringContaining('archived') }
+		});
+		expect((await use(full.id, member)).status).toBe(403);
+		expect((await getTopic(getDb(), full.id)).source).toBeNull();
+		expect((await getTopic(getDb(), shut.id)).source).toBeNull();
 	});
 });

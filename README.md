@@ -64,8 +64,9 @@ It is off until you set it up, and each installation uses its own key.
    non-commercial purposes; read [its terms](https://www.themoviedb.org/api-terms-of-use).
 2. Under **Admin → Connections**, paste the API key or the read access token. The app checks it
    with TMDB before saving it, and never shows it again. No restart is needed.
-3. Under **Admin → Topics**, edit the topic and set **Source** to **TMDB**. It gets Year and
-   Director fields if it has none.
+3. Turn it on for a topic: **Connections** offers a button for each topic without a source, or
+   set **Source** to **TMDB** when you edit the topic under **Admin → Topics**. The topic gets Year
+   and Director fields if it has none.
 
 Films you added earlier can be linked from their page with **Find on TMDB**. Their names,
 rankings and notes stay.

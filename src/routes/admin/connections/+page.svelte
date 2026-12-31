@@ -30,6 +30,27 @@
 			</a>. Either the API key or the read access token works.
 		</p>
 	{/if}
+	{#if data.tmdb}
+		{#if !data.used}
+			<p>
+				<strong>No topic uses TMDB yet</strong>, so film search finds nothing.
+				{#if data.offers.length}
+					Turn it on for a topic of films:
+				{:else}
+					Add one under <a class="link" href="/admin/topics">Topics</a>.
+				{/if}
+			</p>
+		{:else if data.offers.length}
+			<p class="muted">Turn it on for another topic of films:</p>
+		{/if}
+		{#if data.offers.length}
+			<form method="post" action="?/use" class="stack" {@attach enhance()}>
+				{#each data.offers as topic (topic.id)}
+					<button name="topic" value={topic.id}>Turn on for {topic.name}</button>
+				{/each}
+			</form>
+		{/if}
+	{/if}
 	<form method="post" action="?/save" class="stack" {@attach enhance()}>
 		<label>
 			{data.tmdb ? 'New API key' : 'API key'}
