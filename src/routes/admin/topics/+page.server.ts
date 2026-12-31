@@ -12,12 +12,12 @@ export const load: PageServerLoad = async ({ locals }) => {
 	};
 };
 
-/** A field row left blank is no field, which is also how one is removed. */
+/** A field row marked for removal, or left blank, is no field. */
 function topicInput(form: FormData): TopicInput {
 	const fields: TopicInput['fields'] = [];
 	for (let i = 0; form.has(`field.${i}.label`); i++) {
 		const label = text(form, `field.${i}.label`);
-		if (!label.trim()) continue;
+		if (!label.trim() || form.has(`field.${i}.remove`)) continue;
 		fields.push({
 			key: text(form, `field.${i}.key`) || undefined,
 			label,

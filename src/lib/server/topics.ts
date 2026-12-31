@@ -91,7 +91,7 @@ function withSourceFields(fields: FieldDef[], turningOn: boolean): FieldDef[] {
 	if (!missing.length) return fields;
 	if (!turningOn) {
 		const names = missing.map((f) => f.label).join(' and ');
-		throw new InputError(`${names} can’t be removed while the source is TMDB.`);
+		throw new InputError(`Set the source to None first, then remove ${names}.`);
 	}
 	if (fields.length + missing.length > MAX_FIELDS) {
 		throw new InputError(
