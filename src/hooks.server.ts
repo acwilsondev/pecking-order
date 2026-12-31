@@ -6,13 +6,16 @@ import { proxyWarning, readConfig } from '#lib/server/config.ts';
 import { closeDb, getDb } from '#lib/server/db/app.ts';
 import { runMigrations } from '#lib/server/db/migrate.ts';
 import { describeError } from '#lib/server/log.ts';
+import { startRefreshJob } from '#lib/server/refresh-job.ts';
 
 export const init: ServerInit = async () => {
 	await runMigrations(readConfig().databaseUrl);
 	const warning = proxyWarning();
 	if (warning) console.warn(warning);
+	// Runs on its own timer, so neither startup nor /healthz waits for TMDB.
+	const refreshing = startRefreshJob(getDb());
 	// The server has stopped listening; open connections would keep the process alive.
-	process.once('sveltekit:shutdown', () => void closeDb());
+	process.once('sveltekit:shutdown', () => void refreshing.stop().finally(closeDb));
 };
 
 // SvelteKit would print the error whole, parameters and all.

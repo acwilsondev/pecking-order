@@ -3,13 +3,14 @@
  * lists and compare treat it like any other. Requests to TMDB are made before a transaction
  * starts, never inside one.
  */
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, lt, sql } from 'drizzle-orm';
 import { createLimiter } from './auth/rate-limit.ts';
 import { getConnection, withTmdb } from './connections.ts';
 import type { Db } from './db/index.ts';
 import { items, type FieldValues, type Item, type Topic } from './db/schema.ts';
 import { InputError, NotFound } from './errors.ts';
 import { findExact, getItem, nameKey } from './items.ts';
+import { describeError } from './log.ts';
 import { TmdbError, type Film, type FilmDetails, type Tmdb, type TmdbProblem } from './tmdb.ts';
 import { assertOpen, assertStillOpen, getTopic } from './topics.ts';
 
@@ -215,4 +216,67 @@ export async function unlinkItem(db: Db, itemId: string): Promise<Item> {
 	});
 	if (!unlinked) throw new NotFound('No such item.');
 	return unlinked;
+}
+
+const DAY_MS = 86_400_000;
+/** TMDB's terms allow keeping its data six months at most. */
+const REFRESH_AFTER_DAYS = 150;
+const CLEAR_AFTER_DAYS = 175;
+
+/**
+ * Fetches films not refreshed for 150 days again, one at a time, then takes TMDB's data off
+ * whatever is still older than 175 days. Names, rankings and notes always stay. Without a
+ * client, only the clearing happens.
+ */
+export async function refreshFilms(
+	db: Db,
+	tmdb: Pick<Tmdb, 'film'> | null,
+	now: Date,
+	{ signal }: { signal?: AbortSignal } = {}
+): Promise<void> {
+	const daysAgo = (days: number) => new Date(now.getTime() - days * DAY_MS);
+	const linkedBefore = (days: number) =>
+		and(eq(items.source, 'tmdb'), lt(items.refreshedAt, daysAgo(days)));
+
+	if (tmdb) {
+		const due = await db
+			.select({ id: items.id, topicId: items.topicId, sourceId: items.sourceId })
+			.from(items)
+			.where(linkedBefore(REFRESH_AFTER_DAYS))
+			.orderBy(asc(items.refreshedAt));
+		for (const item of due) {
+			if (signal?.aborted) return;
+			try {
+				await refreshOne(db, tmdb, item, now);
+			} catch (error) {
+				if (!(error instanceof TmdbError)) {
+					console.error(`Refreshing a film failed: ${describeError(error)}`);
+				} else if (error.problem === 'refused' || error.problem === 'busy') break;
+			}
+		}
+	}
+	if (signal?.aborted) return;
+	await db
+		.update(items)
+		.set({ ...UNLINKED, fields: sql`${items.fields} - 'year' - 'director'` })
+		.where(linkedBefore(CLEAR_AFTER_DAYS));
+}
+
+async function refreshOne(
+	db: Db,
+	tmdb: Pick<Tmdb, 'film'>,
+	item: { id: string; topicId: string; sourceId: string | null },
+	now: Date
+): Promise<void> {
+	const film = await tmdb.film(Number(item.sourceId));
+	const topic = await getTopic(db, item.topicId);
+	await db.transaction(async (tx) => {
+		const [stored] = await tx.select().from(items).where(eq(items.id, item.id)).for('update');
+		// It may have been unlinked, or linked to another film, while TMDB was answering.
+		if (stored?.sourceId !== item.sourceId) return;
+		await tx
+			.update(items)
+			.set(filmValues(topic, film, stored.fields, now))
+			.where(eq(items.id, item.id));
+	});
 }

@@ -75,10 +75,10 @@
 - [x] Browser tests: add a film from TMDB and rank it; add by hand while TMDB is down; link an existing film.
 
 ### Task 6: Keeping within six months
-- [ ] `refreshFilms(db, tmdb | null, now)`: items not refreshed for 150 days are fetched again, one at a time, stopping early on refused or busy. Then anything over 175 days old is unlinked and loses poster, original title, year and director. The name, rankings and notes stay.
-- [ ] A film TMDB no longer has: leave it until the 175-day rule clears it.
-- [ ] Runs shortly after start and daily, under a try-lock so only one instance works. It never delays startup or `/healthz`, and stops cleanly at shutdown.
-- [ ] Tests with a set clock: day 149, 151 and 176; no key; TMDB failing; one bad film doesn't block the rest.
+- [x] `refreshFilms(db, tmdb | null, now)`: items not refreshed for 150 days are fetched again, one at a time, stopping early on refused or busy. Then anything over 175 days old is unlinked and loses poster, original title, year and director. The name, rankings and notes stay.
+- [x] A film TMDB no longer has: leave it until the 175-day rule clears it.
+- [x] Runs shortly after start and daily, under a try-lock so only one instance works. It never delays startup or `/healthz`, and stops cleanly at shutdown.
+- [x] Tests with a set clock: day 149, 151 and 176; no key; TMDB failing; one bad film doesn't block the rest.
 
 ### Task 7: Upgrade proof and docs
 - [ ] A test that takes a database made by the current `main`, with people, rankings, notes and wants, migrates it, and finds them unchanged.
