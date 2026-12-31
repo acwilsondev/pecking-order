@@ -176,3 +176,38 @@ describe('upgrading a database that has rankings without a ranking date', () => 
 		}
 	});
 });
+
+describe('upgrading a database from before the arena', () => {
+	it('keeps rankings, notes, dates and matchups, and lets the previous image keep saving', async () => {
+		const url = await emptyDatabase();
+		// The first seven migrations: the schema of the previous image.
+		await migrateFirst(url, 7);
+		const sql = postgres(url, { max: 1, onnotice: () => {} });
+		try {
+			await fill(sql);
+			const [ids] = await sql`select user_id, topic_id, item_id from rankings`;
+			const [other] = await sql`select id from items where name = 'Café Society'`;
+			await sql`update rankings set ranked_at = '2026-05-01T10:00:00.123456Z'`;
+			await sql`insert into matchups (user_id, item_id, opponent_id, result)
+				values (${ids!.user_id}, ${ids!.item_id}, ${other!.id}, 'new')`;
+			const rankings = () => sql`select *, ranked_at::text as ranked from rankings`;
+			const matchups = () => sql`select id, user_id, item_id, opponent_id, result, created_at
+				from matchups`;
+			const before = [await rankings(), await matchups()];
+
+			await runMigrations(url);
+
+			expect([await rankings(), await matchups()]).toEqual(before);
+			expect(await sql`select 1 from matchups where arena is not null`).toHaveLength(0);
+
+			// As the previous image writes them: it knows nothing of the new column.
+			await sql`insert into rankings (user_id, topic_id, item_id, bucket, position, note)
+				values (${ids!.user_id}, ${ids!.topic_id}, ${other!.id}, 'liked', 1, '')`;
+			await sql`insert into matchups (user_id, item_id, opponent_id, result)
+				values (${ids!.user_id}, ${other!.id}, ${ids!.item_id}, 'existing')`;
+			expect(await matchups()).toHaveLength(2);
+		} finally {
+			await sql.end();
+		}
+	});
+});
