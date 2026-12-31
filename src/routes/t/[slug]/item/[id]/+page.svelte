@@ -3,6 +3,7 @@
 	import DetailsFields from '#lib/components/DetailsFields.svelte';
 	import Message from '#lib/components/Message.svelte';
 	import Poster from '#lib/components/Poster.svelte';
+	import TimeZone from '#lib/components/TimeZone.svelte';
 	import { fieldValue, formatScore, fromTmdb, subtitle } from '#lib/format.ts';
 	import type { Film } from '#lib/server/tmdb.ts';
 
@@ -42,14 +43,18 @@
 <Message {form} />
 
 {#if data.mine}
+	<TimeZone used={data.timeZone} />
 	<div class="card">
 		<strong>#{data.mine.rank} of {data.mine.total} on your list</strong>
 		{#if data.mine.score !== null}
 			<span class="score">{formatScore(data.mine.score)}</span>
 		{/if}
+		<span class="note muted">Last ranked {data.mine.lastRanked}</span>
 		{#if !open}
 			{#if data.mine.note}<span class="note">{data.mine.note}</span>{/if}
-			{#if data.mine.doneOn}<span class="note muted">{data.mine.doneOn}</span>{/if}
+			{#if data.mine.doneOn}<span class="note muted">
+					{data.topic.doneLabel}: {data.mine.doneOn}
+				</span>{/if}
 		{/if}
 	</div>
 	{#if open}

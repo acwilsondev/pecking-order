@@ -7,7 +7,8 @@ times. Your list orders itself, and each item gets a score from its place in it.
 group take 7 questions at most.
 
 - **Topics** you define: restaurants, movies, books, anything, each with a few extra fields.
-- **Ranked and want-to-try lists**, filtered by those fields, with notes and dates.
+- **Ranked and want-to-try lists**, filtered by those fields, with notes and dates. Each ranking
+  says how long ago it was made, and the list sorts by that, to find old opinions worth another look.
 - **Suggestions while you type**, so nothing gets added twice. They forgive typos and accents.
 - **Films from [TMDB](#films-from-tmdb)**, if you want: pick one and its year, director and poster
   come with it.

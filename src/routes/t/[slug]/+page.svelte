@@ -4,6 +4,7 @@
 	import Message from '#lib/components/Message.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import RankedList from '#lib/components/RankedList.svelte';
+	import TimeZone from '#lib/components/TimeZone.svelte';
 	import { formatScore, subtitle } from '#lib/format.ts';
 
 	let { data, form } = $props();
@@ -45,7 +46,8 @@
 <Message {form} />
 
 {#if data.tab === 'done' && data.ranked}
-	<Filters filters={data.filters} tab="done" />
+	<TimeZone used={data.timeZone!} />
+	<Filters filters={data.filters} tab="done" sort={data.total ? data.sort : undefined} />
 	{#if data.ranked.length}
 		<RankedList entries={data.ranked} fields={data.topic.fields} slug={data.topic.slug} {posters} />
 	{:else if data.total}

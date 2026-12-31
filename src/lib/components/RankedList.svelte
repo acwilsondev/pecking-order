@@ -9,7 +9,13 @@
 		fields,
 		slug,
 		posters = false
-	}: { entries: RankedEntry[]; fields: FieldDef[]; slug: string; posters?: boolean } = $props();
+	}: {
+		/** `ago` says when it was ranked; only your own list has it. */
+		entries: (RankedEntry & { ago?: string })[];
+		fields: FieldDef[];
+		slug: string;
+		posters?: boolean;
+	} = $props();
 </script>
 
 <ol class="plain" data-testid="ranked">
@@ -21,6 +27,7 @@
 				<span class="grow">
 					<strong data-testid="name">{entry.item.name}</strong>
 					<small>{subtitle(fields, entry.item.fields)}</small>
+					{#if entry.ago}<small>{entry.ago}</small>{/if}
 					{#if entry.note}<span class="note">{entry.note}</span>{/if}
 				</span>
 				{#if entry.score !== null}

@@ -27,6 +27,8 @@ export type RankedEntry = {
 	score: number | null;
 	note: string;
 	doneOn: string | null;
+	/** When it was last ranked, which is not when the person went or watched. */
+	rankedAt: Date;
 };
 
 const RESULTS: readonly Result[] = ['new', 'existing', 'tie'];
@@ -209,7 +211,8 @@ export async function rankedList(db: Db, userId: string, topicId: string): Promi
 			? score(ranking.bucket, ranking.position, sizes.get(ranking.bucket)!.length)
 			: null,
 		note: ranking.note,
-		doneOn: ranking.doneOn
+		doneOn: ranking.doneOn,
+		rankedAt: ranking.rankedAt
 	}));
 }
 

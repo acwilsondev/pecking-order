@@ -1,4 +1,5 @@
 import { redirect } from '@sveltejs/kit';
+import { fullDate, TIME_ZONE_COOKIE, timeZoneOr } from '#lib/dates.ts';
 import { topicPath } from '#lib/paths.ts';
 import { getDb } from '#lib/server/db/app.ts';
 import { canSearch, linkItem, searches, searchFilms, unlinkItem } from '#lib/server/films.ts';
@@ -15,7 +16,7 @@ import { addWant, removeWant, wantList } from '#lib/server/wants.ts';
 import type { Film } from '#lib/server/tmdb.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params }) => {
+export const load: PageServerLoad = async ({ cookies, locals, params }) => {
 	const user = requireUser(locals);
 	const db = getDb();
 	const topic = await topicOr404(db, params.slug);
@@ -25,6 +26,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		const entry = list.find((e) => e.item.id === item.id);
 		return entry && { ...entry, total: list.length };
 	};
+	const mine = await entryOf(user.id);
+	const timeZone = timeZoneOr(cookies.get(TIME_ZONE_COOKIE));
 	const others = await otherRankers(db, user.id, { itemId: item.id });
 	const canDelete =
 		user.isAdmin || (item.createdBy === user.id && !(await usedByOthers(db, item.id, user.id)));
@@ -32,7 +35,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	return {
 		topic,
 		item,
-		mine: await entryOf(user.id),
+		mine: mine && { ...mine, lastRanked: fullDate(mine.rankedAt, timeZone) },
+		timeZone,
 		wanted: (await wantList(db, user.id, topic.id)).some((w) => w.id === item.id),
 		others: await Promise.all(
 			others.map(async (person) => ({ person, entry: (await entryOf(person.id))! }))

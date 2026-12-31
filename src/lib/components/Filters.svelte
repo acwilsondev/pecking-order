@@ -4,11 +4,20 @@
 
 	let {
 		filters,
-		tab
+		tab,
+		sort
 	}: {
 		filters: { key: string; label: string; selected: string; values: string[] }[];
 		tab: string;
+		/** The order chosen, empty for by rank. Left out, there is nothing to sort. */
+		sort?: string;
 	} = $props();
+
+	const orders = [
+		['', 'Rank'],
+		['oldest', 'Oldest first'],
+		['newest', 'Newest first']
+	];
 
 	function apply(event: Event) {
 		const form = (event.currentTarget as HTMLSelectElement).form!;
@@ -18,9 +27,19 @@
 	}
 </script>
 
-{#if filters.length}
+{#if filters.length || sort !== undefined}
 	<form method="get" class="filters">
 		<input type="hidden" name="tab" value={tab} />
+		{#if sort !== undefined}
+			<label>
+				Sort
+				<select name="sort" onchange={apply}>
+					{#each orders as [value, label] (value)}
+						<option {value} selected={value === sort}>{label}</option>
+					{/each}
+				</select>
+			</label>
+		{/if}
 		{#each filters as filter (filter.key)}
 			<label>
 				{filter.label}
@@ -32,7 +51,7 @@
 				</select>
 			</label>
 		{/each}
-		<noscript><button>Filter</button></noscript>
+		<noscript><button>Apply</button></noscript>
 	</form>
 {/if}
 

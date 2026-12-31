@@ -118,7 +118,12 @@ export const rankings = pgTable(
 		note: text('note').notNull().default(''),
 		doneOn: date('done_on', { mode: 'string' }),
 		createdAt: createdAt(),
-		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+		/**
+		 * When it was last placed by ranking it. The default also dates the rankings an older image
+		 * saves after a roll back.
+		 */
+		rankedAt: timestamp('ranked_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [
 		unique('rankings_user_item').on(t.userId, t.itemId),
