@@ -1,8 +1,13 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Message from '#lib/components/Message.svelte';
+	import type { TmdbUndo } from '#lib/server/topics.ts';
 
 	let { data, form } = $props();
+
+	// Offered right after a topic is turned on, in case it was the wrong one.
+	type Undo = TmdbUndo & { topic: string; name: string };
+	const undo = $derived(form && 'undo' in form ? (form.undo as Undo | null) : null);
 
 	const status = {
 		ok: 'Connected',
@@ -16,6 +21,16 @@
 <p><a class="link" href="/admin">← Admin</a></p>
 <h1>Connections</h1>
 <Message {form} />
+{#if undo}
+	<form method="post" action="?/undo" class="stack after" {@attach enhance()}>
+		<input type="hidden" name="topic" value={undo.topic} />
+		<input type="hidden" name="added" value={JSON.stringify(undo.added)} />
+		<input type="hidden" name="had" value={JSON.stringify(undo.had)} />
+		<button>Undo: turn TMDB off for {undo.name}</button>
+	</form>
+{:else if form && 'topics' in form}
+	<p><a class="link" href="/admin/topics">Go to Topics</a></p>
+{/if}
 
 <section class="card stack">
 	<h2>The Movie Database (TMDB)</h2>
@@ -74,6 +89,10 @@
 </section>
 
 <style>
+	.after {
+		margin-bottom: 12px;
+	}
+
 	h2,
 	p {
 		margin: 0;
