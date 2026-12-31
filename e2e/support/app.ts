@@ -1,6 +1,8 @@
 /** Each test gets its own database and its own copy of the built app on a free port. */
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
 import postgres from 'postgres';
 import { createSession } from '#lib/server/auth/session.ts';
@@ -21,7 +23,12 @@ function poster(url: string): string {
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="92" height="138"><rect width="92" height="138" fill="hsl(${hue} 45% 40%)"/><circle cx="46" cy="52" r="24" fill="hsl(${hue} 60% 70%)"/></svg>`;
 }
 
-export type App = { url: string; db: Db };
+export type App = {
+	url: string;
+	db: Db;
+	/** Asks the app to stop, as `docker stop` does, and waits for it to exit. */
+	stop(): Promise<void>;
+};
 
 async function emptyDatabase(): Promise<string> {
 	const url = new URL(process.env.E2E_PG_URL!);
@@ -51,9 +58,8 @@ export const test = base.extend<{ tmdb: FakeTmdb; app: App; user: User }>({
 		const databaseUrl = await emptyDatabase();
 		const port = await freePort();
 		const url = `http://127.0.0.1:${port}`;
-		// TEMPORARY stress diagnostics, not for merging.
-		const reports = `${process.env.RUNNER_TEMP ?? '.'}/report-${port}`;
-		const server = spawn(process.execPath, ['--report-on-signal', `--report-dir=${reports}`, 'build'], {
+		const signals = pathToFileURL(resolve('tests/support/signals.mjs')).href;
+		const server = spawn(process.execPath, ['--import', signals, 'build'], {
 			env: {
 				...process.env,
 				DATABASE_URL: databaseUrl,
@@ -62,10 +68,10 @@ export const test = base.extend<{ tmdb: FakeTmdb; app: App; user: User }>({
 				PORT: String(port),
 				TMDB_TEST_BASE_URL: tmdb.url
 			},
-			stdio: ['ignore', 'ignore', 'pipe']
+			stdio: ['ignore', 'ignore', 'pipe', 'ipc']
 		});
 		let errors = '';
-		server.stderr.on('data', (chunk) => (errors += chunk));
+		server.stderr!.on('data', (chunk) => (errors += chunk));
 		await expect
 			.poll(async () => (await fetch(`${url}/healthz`).catch(() => null))?.status, {
 				message: 'the app did not start',
@@ -74,33 +80,19 @@ export const test = base.extend<{ tmdb: FakeTmdb; app: App; user: User }>({
 			.toBe(200);
 		const { db, close } = createDb(databaseUrl);
 
-		await use({ url, db });
+		const exited = new Promise<void>((done) => server.once('exit', () => done()));
+		const stop = () => {
+			if (server.exitCode === null && server.signalCode === null) {
+				if (process.platform === 'win32') server.send('SIGTERM');
+				else server.kill('SIGTERM');
+			}
+			return exited;
+		};
+
+		await use({ url, db, stop });
 
 		await close();
-		const exited = new Promise((resolve) => server.once('exit', resolve));
-		const began = Date.now();
-		server.kill();
-		const slow = await Promise.race([
-			exited.then(() => false),
-			new Promise<boolean>((r) => setTimeout(() => r(true), 8000).unref())
-		]);
-		if (slow) {
-			const { execSync } = await import('node:child_process');
-			const { readdirSync, readFileSync } = await import('node:fs');
-			console.log('STRESS slow exit, sockets:');
-			console.log(execSync(`ss -tanpo | grep -E ':${port}\\b|pid=${server.pid},' || true`).toString());
-			server.kill('SIGUSR2');
-			await new Promise((r) => setTimeout(r, 1500));
-			for (const file of readdirSync(reports)) {
-				const report = JSON.parse(readFileSync(`${reports}/${file}`, 'utf8'));
-				console.log(
-					'STRESS handles:',
-					JSON.stringify(report.libuv.filter((h: { is_active: boolean }) => h.is_active))
-				);
-			}
-		}
-		await exited;
-		if (slow) throw new Error(`STRESS the app took ${Date.now() - began} ms to exit`);
+		await stop();
 		expect(errors, 'the server logged errors').toBe('');
 	},
 	baseURL: async ({ app }, use) => {

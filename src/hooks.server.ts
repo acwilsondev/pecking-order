@@ -7,8 +7,11 @@ import { closeDb, getDb } from '#lib/server/db/app.ts';
 import { missingExtension, runMigrations } from '#lib/server/db/migrate.ts';
 import { describeError } from '#lib/server/log.ts';
 import { startRefreshJob } from '#lib/server/refresh-job.ts';
+import { dropWaitingOnSignal } from '#lib/server/shutdown.ts';
 
 export const init: ServerInit = async () => {
+	// Before the server listens, so that no connection goes unseen.
+	dropWaitingOnSignal();
 	try {
 		await runMigrations(readConfig().databaseUrl);
 	} catch (error) {
