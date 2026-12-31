@@ -3,11 +3,15 @@ import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks'
 import { clearSessionCookie, SESSION_COOKIE, setSessionCookie } from '#lib/server/auth/cookie.ts';
 import { validateSession } from '#lib/server/auth/session.ts';
 import { proxyWarning, readConfig } from '#lib/server/config.ts';
-import { closeDb, getDb } from '#lib/server/db/app.ts';
+import { getDb, stopDb } from '#lib/server/db/app.ts';
 import { missingExtension, runMigrations } from '#lib/server/db/migrate.ts';
 import { describeError } from '#lib/server/log.ts';
 import { startRefreshJob } from '#lib/server/refresh-job.ts';
-import { dropWaitingOnSignal } from '#lib/server/shutdown.ts';
+import { dropWaitingOnSignal, trackRequests } from '#lib/server/shutdown.ts';
+
+const requests = trackRequests();
+/** As long as a request is given to finish once the server has closed. */
+const FINISH_WITHIN_MS = 10_000;
 
 export const init: ServerInit = async () => {
 	// Before the server listens, so that no connection goes unseen.
@@ -25,8 +29,11 @@ export const init: ServerInit = async () => {
 	if (warning) console.warn(warning);
 	// Runs on its own timer, so neither startup nor /healthz waits for TMDB.
 	const refreshing = startRefreshJob(getDb());
-	// The server has stopped listening; open connections would keep the process alive.
-	process.once('sveltekit:shutdown', () => void refreshing.stop().finally(closeDb));
+	// The server has stopped listening; open database connections would keep the process alive.
+	process.once(
+		'sveltekit:shutdown',
+		() => void Promise.all([refreshing.stop(), requests.settled(FINISH_WITHIN_MS)]).finally(stopDb)
+	);
 };
 
 // SvelteKit would print the error whole, parameters and all.
@@ -39,7 +46,9 @@ const PUBLIC = /^\/(login|setup|healthz|auth\/.*)\/?$/;
 // Asked by a script, which needs a status rather than the sign-in page.
 const ASKED_BY_SCRIPT = /^\/t\/[^/]+\/suggest(\/|$)/;
 
-export const handle: Handle = async ({ event, resolve }) => {
+export const handle: Handle = (input) => requests.during(() => respond(input));
+
+const respond: Handle = async ({ event, resolve }) => {
 	const { pathname } = event.url;
 	// The health check must answer for itself when the database is down.
 	if (pathname === '/healthz') return resolve(event);

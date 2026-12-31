@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import { connect, type Socket } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { watchConnections } from './shutdown.ts';
+import { trackRequests, watchConnections } from './shutdown.ts';
 
 let stop: (() => void) | undefined;
 let server: Server | undefined;
@@ -76,4 +76,41 @@ describe('connections with no request under way', () => {
 
 		expect(await client.response()).toContain('answered');
 	}, 3000);
+});
+
+describe('requests under way', () => {
+	const later = <T>(ms: number, value: T) =>
+		new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
+
+	it('are waited for, whether they answer or fail', async () => {
+		const requests = trackRequests();
+		const done: string[] = [];
+		const answered = requests.during(() => later(50, 'answer').then((v) => done.push(v)));
+		const failed = requests.during(() =>
+			later(80, null).then(() => {
+				done.push('failure');
+				throw new Error('refused');
+			})
+		);
+		failed.catch(() => {});
+
+		await requests.settled(5000);
+
+		expect(done).toEqual(['answer', 'failure']);
+		await answered;
+	});
+
+	it('are not waited for past the limit', async () => {
+		const requests = trackRequests();
+		void requests.during(() => new Promise(() => {}));
+		const began = Date.now();
+
+		await requests.settled(100);
+
+		expect(Date.now() - began).toBeLessThan(2000);
+	});
+
+	it('are not waited for when there are none', async () => {
+		await trackRequests().settled(60_000);
+	}, 1000);
 });

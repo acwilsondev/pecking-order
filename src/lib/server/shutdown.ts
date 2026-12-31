@@ -47,3 +47,36 @@ export function dropWaitingOnSignal(): void {
 		});
 	}
 }
+
+/**
+ * A request can outlast its connection, when the browser has gone. The server then counts as
+ * closed with that request still wanting the database.
+ */
+export function trackRequests() {
+	let count = 0;
+	const waiting = new Set<() => void>();
+
+	return {
+		async during<T>(run: () => T | Promise<T>): Promise<T> {
+			count++;
+			try {
+				return await run();
+			} finally {
+				if (!--count) waiting.forEach((done) => done());
+			}
+		},
+		/** Resolves once none is under way, and after `limitMs` whether or not. */
+		settled(limitMs: number): Promise<void> {
+			if (!count) return Promise.resolve();
+			return new Promise((resolve) => {
+				const done = () => {
+					clearTimeout(timer);
+					waiting.delete(done);
+					resolve();
+				};
+				const timer = setTimeout(done, limitMs);
+				waiting.add(done);
+			});
+		}
+	};
+}
