@@ -17,6 +17,8 @@ export function insidePath(path: string | null): string | null {
 	// another site's address.
 	// eslint-disable-next-line no-control-regex
 	if (!path?.startsWith('/') || /[\u0000-\u001f\\]/.test(path)) return null;
+	// Such as "//[", which is no address at all and would make the line below throw.
+	if (!URL.canParse(path, NOWHERE)) return null;
 	const url = new URL(path, NOWHERE);
 	const plain = `${url.pathname}${url.search}${url.hash}`;
 	// Dot segments can leave two slashes in front, which again names another site.
