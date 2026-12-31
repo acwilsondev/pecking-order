@@ -138,8 +138,21 @@ jobs:
     needs: publish
     runs-on: ubuntu-24.04
     permissions:
+      contents: write # for the release
       packages: write
     steps:
+      # With the history and tags, which the version is counted from.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - id: version
+        run: |
+          version="$(node scripts/next-version.ts)"
+          echo "number=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: digest-*
@@ -151,8 +164,18 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - run: |
+      - env:
+          VERSION: ${{ steps.version.outputs.number }}
+        run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           cd digests
-          docker buildx imagetools create -t "$image:${GITHUB_SHA}" -t "$image:latest" \
+          docker buildx imagetools create \
+            -t "$image:$VERSION" -t "$image:${GITHUB_SHA}" -t "$image:latest" \
             $(printf "$image@sha256:%s " *)
+      # Last, so a version is only announced once its image can be pulled.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.number }}
+        run: |
+          gh release view "v$VERSION" >/dev/null 2>&1 ||
+            gh release create "v$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
