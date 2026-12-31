@@ -78,6 +78,11 @@
 {/each}
 
 <style>
+	/* An emoji keeps its colours whatever the text colour, so it is faded instead. */
+	input[name='icon']::placeholder {
+		opacity: 0.4;
+	}
+
 	.wide {
 		flex: 2;
 	}
