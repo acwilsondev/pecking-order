@@ -11,11 +11,11 @@
 
 <label>
 	Name
-	<input name="name" autocomplete="off" required value={topic?.name ?? ''} />
+	<input name="name" autocomplete="off" placeholder="Movies" required value={topic?.name ?? ''} />
 </label>
 <label>
 	Icon <span class="muted">(an emoji)</span>
-	<input name="icon" autocomplete="off" required value={topic?.icon ?? ''} />
+	<input name="icon" autocomplete="off" placeholder="🎬" required value={topic?.icon ?? ''} />
 </label>
 <label>
 	Ranked list is called
@@ -60,7 +60,12 @@
 		<input type="hidden" name="field.{i}.key" value={field?.key ?? ''} />
 		<label class="wide">
 			Field {i + 1} name
-			<input name="field.{i}.label" autocomplete="off" value={field?.label ?? ''} />
+			<input
+				name="field.{i}.label"
+				autocomplete="off"
+				placeholder={!topic && i === 0 ? 'Release year' : undefined}
+				value={field?.label ?? ''}
+			/>
 		</label>
 		<label>
 			Field {i + 1} type
