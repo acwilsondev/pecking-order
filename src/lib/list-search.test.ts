@@ -22,6 +22,25 @@ describe('finding something on a list', () => {
 		expect(finds('amelia', item)).toBe(false);
 	});
 
+	it.each([
+		['Łódź', 'lodz'],
+		['Smørrebrød', 'smorrebrod'],
+		['Straße', 'strasse'],
+		['STRAẞE', 'strasse'],
+		['Æbleskiver', 'aebleskiver'],
+		['Bœuf', 'boeuf'],
+		['Đakovo', 'dakovo'],
+		['Ħamrun', 'hamrun'],
+		['Þórsmörk', 'thorsmork'],
+		['Seyðisfjörður', 'seydisfjordur'],
+		['Kapalı Çarşı', 'kapali carsi'],
+		['İstanbul', 'istanbul']
+	])('takes the letters of %s for plain ones, both ways', (written, plain) => {
+		const named = (name: string) => ({ name, originalTitle: null, fields: {} });
+		expect(finds(plain, named(written))).toBe(true);
+		expect(finds(written, named(plain))).toBe(true);
+	});
+
 	it('matches any part of the name, the original title and the topic’s extra fields', () => {
 		for (const query of ['der-ma', 'fabuleux', 'sao paulo', '200']) {
 			expect(finds(query, item), query).toBe(true);
