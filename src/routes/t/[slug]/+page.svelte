@@ -56,7 +56,7 @@
 
 <Message {form} />
 
-{#if data.tab === 'done' && ranked}
+{#if data.tab === 'done' && data.ranked && ranked}
 	<TimeZone used={data.timeZone!} differs={(own) => (zone = own)} />
 	{#if data.arena}
 		<a class="button arena" href="{base}/arena">You sure?</a>

@@ -31,6 +31,15 @@ export type RankedEntry = {
 	rankedAt: Date;
 };
 
+/** Somebody else's entry, as a page may send it: when they ranked it stays with the server. */
+export type OthersEntry = Omit<RankedEntry, 'rankedAt'>;
+
+export function undated<T extends RankedEntry>(entry: T): Omit<T, 'rankedAt'> {
+	const rest: Omit<T, 'rankedAt'> & { rankedAt?: Date } = { ...entry };
+	delete rest.rankedAt;
+	return rest;
+}
+
 const RESULTS: readonly Result[] = ['new', 'existing', 'tie'];
 
 function cleanNote(note: string): string {
