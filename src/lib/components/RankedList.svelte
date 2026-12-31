@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Poster from './Poster.svelte';
-	import { formatScore, subtitle } from '#lib/format.ts';
+	import Rating from './Rating.svelte';
+	import { subtitle } from '#lib/format.ts';
 	import type { FieldDef } from '#lib/server/db/schema.ts';
 	import type { OthersEntry } from '#lib/server/rankings.ts';
 
@@ -22,7 +23,7 @@
 	{#each entries as entry (entry.item.id)}
 		<li>
 			<a class="entry" href="/t/{slug}/item/{entry.item.id}">
-				<span class="position">{entry.rank}</span>
+				<Rating bucket={entry.bucket} score={entry.score} />
 				{#if posters}<Poster path={entry.item.posterPath} />{/if}
 				<span class="grow">
 					<strong data-testid="name">{entry.item.name}</strong>
@@ -30,9 +31,6 @@
 					{#if entry.ago}<small>{entry.ago}</small>{/if}
 					{#if entry.note}<span class="note">{entry.note}</span>{/if}
 				</span>
-				{#if entry.score !== null}
-					<span class="score" data-testid="score">{formatScore(entry.score)}</span>
-				{/if}
 			</a>
 		</li>
 	{/each}

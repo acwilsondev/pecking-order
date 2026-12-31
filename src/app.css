@@ -10,6 +10,9 @@
 	--accent-bg: #e6f3eb;
 	--danger: #b3261e;
 	--danger-bg: #fdeceb;
+	--positive: #1f7a43;
+	--neutral: #8a5a00;
+	--negative: #b3261e;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -24,6 +27,9 @@
 		--accent-bg: #12261e;
 		--danger: #ff8a80;
 		--danger-bg: #2c1513;
+		--positive: #5bd46d;
+		--neutral: #ffcc4d;
+		--negative: #ff8a80;
 	}
 }
 
@@ -167,7 +173,8 @@ input:disabled {
 	color: var(--muted);
 }
 
-input[type='checkbox'] {
+input[type='checkbox'],
+input[type='radio'] {
 	width: 24px;
 	min-height: 24px;
 	accent-color: var(--accent);
@@ -295,19 +302,6 @@ ol.plain {
 
 .icon {
 	font-size: 28px;
-}
-
-.position {
-	min-width: 1.6em;
-	text-align: center;
-	color: var(--muted);
-	font-weight: 700;
-}
-
-.score {
-	font-weight: 800;
-	font-variant-numeric: tabular-nums;
-	color: var(--accent);
 }
 
 .heading {

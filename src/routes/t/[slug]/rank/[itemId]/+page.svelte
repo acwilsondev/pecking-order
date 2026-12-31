@@ -5,7 +5,8 @@
 	import DetailsFields from '#lib/components/DetailsFields.svelte';
 	import Message from '#lib/components/Message.svelte';
 	import Poster from '#lib/components/Poster.svelte';
-	import { formatScore } from '#lib/format.ts';
+	import Rating from '#lib/components/Rating.svelte';
+	import { page } from '$app/state';
 	import { postAction } from '#lib/post-action.ts';
 	import { answer, opponentIndex, start, type Bucket, type Result } from '#lib/ranking/engine.ts';
 
@@ -20,6 +21,7 @@
 	type Placed = {
 		rank: number;
 		total: number;
+		bucket: Bucket;
 		score: number | null;
 		note: string;
 		doneOn: string | null;
@@ -138,11 +140,9 @@
 	<h1 tabindex="-1" {@attach focus}>{data.item.name}</h1>
 	<div class="card placed" data-testid="placed">
 		{#if data.topic.posters}<Poster path={data.item.posterPath} width={92} />{/if}
-		{#if placed.score !== null}
-			<span class="big-score">{formatScore(placed.score)}</span>
-		{/if}
+		<Rating bucket={placed.bucket} score={placed.score} big />
 		<span>#{placed.rank} of {placed.total} in {data.topic.name}</span>
-		{#if placed.score === null}
+		{#if placed.score === null && page.data.user?.ratingDisplay === 'score'}
 			<span class="muted">Scores show once you have ranked 5.</span>
 		{/if}
 	</div>
@@ -201,13 +201,6 @@
 		align-items: center;
 		gap: 4px;
 		margin-bottom: 16px;
-	}
-
-	.big-score {
-		font-size: 56px;
-		font-weight: 800;
-		line-height: 1.1;
-		color: var(--accent);
 	}
 
 	.after {

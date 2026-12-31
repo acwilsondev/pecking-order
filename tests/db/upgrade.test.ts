@@ -27,7 +27,8 @@ async function fill(sql: postgres.Sql) {
 /** Every row, with only the columns the first release had. */
 async function snapshot(sql: postgres.Sql) {
 	return {
-		users: await sql`select * from users order by username`,
+		users: await sql`select id, username, display_name, password_hash, oidc_subject, is_admin,
+			disabled, created_at from users order by username`,
 		topics: await sql`select id, slug, name, icon, done_label, want_label, fields, archived,
 			created_at from topics order by slug`,
 		items: await sql`select id, topic_id, name, name_key, fields, created_by, created_at
@@ -277,5 +278,41 @@ describe('upgrading the label of the films’ year', () => {
 		for (const topic of added) expect(fields[topic.slug]).toEqual(topic.fields);
 		expect(fields.movies).toEqual([year('year')]);
 		expect(fields.restaurants).toHaveLength(2);
+	});
+});
+
+describe('upgrading a database from before the rating setting', () => {
+	it('keeps rankings, notes, dates and matchups, and lets the previous image keep saving', async () => {
+		const url = await emptyDatabase();
+		// The first nine migrations: the schema of the previous image.
+		await migrateFirst(url, 9);
+		const sql = postgres(url, { max: 1, onnotice: () => {} });
+		try {
+			await fill(sql);
+			const [ids] = await sql`select user_id, topic_id, item_id from rankings`;
+			const [other] = await sql`select id from items where name = 'Café Society'`;
+			await sql`insert into matchups (user_id, item_id, opponent_id, result)
+				values (${ids!.user_id}, ${ids!.item_id}, ${other!.id}, 'new')`;
+			const rows = async () => ({
+				rankings: await sql`select *, ranked_at::text as ranked from rankings`,
+				matchups: await sql`select * from matchups`,
+				wants: await sql`select * from wants`,
+				users: await sql`select id, username, display_name, password_hash, is_admin from users`
+			});
+			const before = await rows();
+
+			await runMigrations(url);
+
+			expect(await rows()).toEqual(before);
+			expect(await sql`select rating_display from users`).toEqual([{ rating_display: 'score' }]);
+
+			// As the previous image writes them: it knows nothing of the new column.
+			await sql`insert into users (username, display_name) values ('sam', 'Sam')`;
+			await sql`insert into rankings (user_id, topic_id, item_id, bucket, position, note)
+				values (${ids!.user_id}, ${ids!.topic_id}, ${other!.id}, 'liked', 1, '')`;
+			expect(await sql`select 1 from rankings`).toHaveLength(2);
+		} finally {
+			await sql.end();
+		}
 	});
 });

@@ -87,7 +87,7 @@ export const load: PageServerLoad = async ({ cookies, locals, params, url }) => 
 	const timeZone = timeZoneOr(cookies.get(TIME_ZONE_COOKIE));
 	const now = new Date();
 	const shown = all.filter((entry) => matching(entry.item, active));
-	// Each keeps its rank number and score; only the order on screen changes.
+	// Each keeps its rank and score; only the order on screen changes.
 	if (sort) shown.sort(SORTS[sort]);
 	return {
 		topic,

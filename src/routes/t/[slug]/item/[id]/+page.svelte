@@ -3,9 +3,10 @@
 	import DetailsFields from '#lib/components/DetailsFields.svelte';
 	import Message from '#lib/components/Message.svelte';
 	import Poster from '#lib/components/Poster.svelte';
+	import Rating from '#lib/components/Rating.svelte';
 	import TimeZone from '#lib/components/TimeZone.svelte';
 	import { fullDate } from '#lib/dates.ts';
-	import { fieldValue, formatScore, fromTmdb, subtitle } from '#lib/format.ts';
+	import { fieldValue, fromTmdb, subtitle } from '#lib/format.ts';
 	import type { Film } from '#lib/server/tmdb.ts';
 
 	let { data, form } = $props();
@@ -52,9 +53,7 @@
 	<TimeZone used={data.timeZone} differs={(own) => (zone = own)} />
 	<div class="card">
 		<strong>#{data.mine.rank} of {data.mine.total} on your list</strong>
-		{#if data.mine.score !== null}
-			<span class="score">{formatScore(data.mine.score)}</span>
-		{/if}
+		<Rating bucket={data.mine.bucket} score={data.mine.score} inline />
 		<span class="note muted">Last ranked {lastRanked}</span>
 		{#if !open}
 			{#if data.mine.note}<span class="note">{data.mine.note}</span>{/if}
@@ -102,7 +101,7 @@
 			<li class="card">
 				<strong>{person.displayName}</strong>
 				<span class="muted">#{entry.rank} of {entry.total}</span>
-				{#if entry.score !== null}<span class="score">{formatScore(entry.score)}</span>{/if}
+				<Rating bucket={entry.bucket} score={entry.score} inline />
 				{#if entry.note}<span class="note">{entry.note}</span>{/if}
 				{#if entry.doneOn}<span class="note muted">{entry.doneOn}</span>{/if}
 			</li>

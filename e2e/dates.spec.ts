@@ -30,16 +30,10 @@ async function threeRanked(app: App, user: Parameters<typeof seedRank>[1]) {
 
 const rows = (page: Page) => page.getByTestId('ranked').getByRole('listitem');
 
-/** Each entry's rank number and name, in the order shown. */
-const order = async (list: Locator) =>
-	Promise.all(
-		(await list.all()).map(
-			async (row) =>
-				`${await row.locator('.position').innerText()} ${await row.getByTestId('name').innerText()}`
-		)
-	);
+/** The names, in the order shown. */
+const order = (list: Locator) => list.getByTestId('name').allInnerTexts();
 
-const BY_RANK = ['1 Middle', '2 Newest', '3 Oldest'];
+const BY_RANK = ['Middle', 'Newest', 'Oldest'];
 
 test('the list shows when each was ranked, and sorts by it', async ({ page, app, user }) => {
 	await threeRanked(app, user);
@@ -54,24 +48,24 @@ test('the list shows when each was ranked, and sorts by it', async ({ page, app,
 
 	await sort.selectOption({ label: 'Oldest first' });
 	await expect(page).toHaveURL(/sort=oldest/);
-	await expect.poll(() => order(rows(page))).toEqual(['3 Oldest', '1 Middle', '2 Newest']);
+	await expect.poll(() => order(rows(page))).toEqual(['Oldest', 'Middle', 'Newest']);
 	await expectPhoneFriendly(page);
 	await shot(page, '40-sorted');
 
 	// Together with a filter, and both stay in the address.
 	await page.getByLabel('City').selectOption('Springfield');
 	await expect(page).toHaveURL(/sort=oldest.*f\.city=Springfield|f\.city=Springfield.*sort=oldest/);
-	await expect.poll(() => order(rows(page))).toEqual(['3 Oldest', '1 Middle']);
+	await expect.poll(() => order(rows(page))).toEqual(['Oldest', 'Middle']);
 	await page.reload();
 	await expect(sort).toHaveValue('oldest');
 	await expect(page.getByLabel('City')).toHaveValue('Springfield');
-	expect(await order(rows(page))).toEqual(['3 Oldest', '1 Middle']);
+	expect(await order(rows(page))).toEqual(['Oldest', 'Middle']);
 
 	await sort.selectOption({ label: 'Newest first' });
-	await expect.poll(() => order(rows(page))).toEqual(['1 Middle', '3 Oldest']);
+	await expect.poll(() => order(rows(page))).toEqual(['Middle', 'Oldest']);
 	await sort.selectOption({ label: 'Rank' });
 	await expect(page).not.toHaveURL(/sort=/);
-	await expect.poll(() => order(rows(page))).toEqual(['1 Middle', '3 Oldest']);
+	await expect.poll(() => order(rows(page))).toEqual(['Middle', 'Oldest']);
 });
 
 test('ranking again moves it to the end of "Oldest first"', async ({ page, app, user }) => {
@@ -81,7 +75,7 @@ test('ranking again moves it to the end of "Oldest first"', async ({ page, app, 
 	await answerAll(page, 'Oldest', ['Middle', 'Newest', 'Oldest']);
 
 	await page.goto('/t/restaurants?sort=oldest');
-	await expect.poll(() => order(rows(page))).toEqual(['1 Middle', '2 Newest', '3 Oldest']);
+	await expect.poll(() => order(rows(page))).toEqual(['Middle', 'Newest', 'Oldest']);
 	await expect(rows(page).nth(2)).toContainText('Ranked today');
 });
 
@@ -127,7 +121,7 @@ test('sorting and filtering work with JavaScript off', async ({ browser, app, us
 	await page.getByRole('button', { name: 'Apply' }).click();
 
 	await expect(page).toHaveURL(/sort=newest/);
-	expect(await order(rows(page))).toEqual(['1 Middle', '3 Oldest']);
+	expect(await order(rows(page))).toEqual(['Middle', 'Oldest']);
 	await context.close();
 });
 

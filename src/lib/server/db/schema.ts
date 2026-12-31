@@ -12,6 +12,7 @@ import {
 	unique,
 	uuid
 } from 'drizzle-orm/pg-core';
+import { RATING_DISPLAYS } from '../../ratings.ts';
 
 export type FieldDef = { key: string; label: string; type: 'text' | 'number' };
 export type FieldValues = Record<string, string | number>;
@@ -45,6 +46,8 @@ export const users = pgTable('users', {
 	oidcSubject: text('oidc_subject').unique(),
 	isAdmin: boolean('is_admin').notNull().default(false),
 	disabled: boolean('disabled').notNull().default(false),
+	/** How this person sees ratings. It changes nothing but their own screens. */
+	ratingDisplay: text('rating_display', { enum: RATING_DISPLAYS }).notNull().default('score'),
 	createdAt: createdAt()
 });
 

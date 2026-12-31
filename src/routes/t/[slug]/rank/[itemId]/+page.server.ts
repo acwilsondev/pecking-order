@@ -67,6 +67,7 @@ export const actions: Actions = {
 				placed: {
 					rank: entry.rank,
 					total: list.length,
+					bucket: entry.bucket,
 					score: entry.score,
 					note: entry.note,
 					doneOn: entry.doneOn

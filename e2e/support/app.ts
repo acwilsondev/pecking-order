@@ -148,8 +148,9 @@ export async function expectPhoneFriendly(page: Page): Promise<void> {
 		const small = [...document.querySelectorAll('a, button, input, select, textarea, summary')]
 			.filter((element) => {
 				const input = element as HTMLInputElement;
-				// A checkbox is tapped through its label.
-				const target = input.type === 'checkbox' ? (element.closest('label') ?? element) : element;
+				// A checkbox or radio button is tapped through its label.
+				const tickable = input.type === 'checkbox' || input.type === 'radio';
+				const target = tickable ? (element.closest('label') ?? element) : element;
 				const box = target.getBoundingClientRect();
 				return (
 					box.width > 1 &&

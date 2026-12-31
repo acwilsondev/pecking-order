@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import Message from '#lib/components/Message.svelte';
 	import Poster from '#lib/components/Poster.svelte';
+	import Rating from '#lib/components/Rating.svelte';
 	import { fieldValue } from '#lib/format.ts';
 	import { createSearch } from '#lib/search.ts';
 	import type { SearchAnswer } from '#lib/server/films.ts';
@@ -199,7 +200,9 @@
 												<strong>{item.name}</strong>
 												<small>{item.subtitle}</small>
 											</span>
-											<span class="score">Your #{item.mine.rank}</span>
+											<span class="yours">
+												Yours <Rating bucket={item.mine.bucket} score={item.mine.score} inline />
+											</span>
 										</a>
 									{:else}
 										<button type="button" class="entry" onclick={() => choose(item)}>
@@ -302,6 +305,14 @@
 
 	.suggestions h2 {
 		margin: 0;
+		font-size: 14px;
+		color: var(--muted);
+	}
+
+	.yours {
+		display: flex;
+		align-items: center;
+		gap: 6px;
 		font-size: 14px;
 		color: var(--muted);
 	}

@@ -4,9 +4,10 @@
 	import Message from '#lib/components/Message.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import RankedList from '#lib/components/RankedList.svelte';
+	import Rating from '#lib/components/Rating.svelte';
 	import TimeZone from '#lib/components/TimeZone.svelte';
 	import { rankedAgo } from '#lib/dates.ts';
-	import { formatScore, subtitle } from '#lib/format.ts';
+	import { subtitle } from '#lib/format.ts';
 
 	let { data, form } = $props();
 
@@ -137,10 +138,10 @@
 								</th>
 								{#each [a, b] as entry, i (i)}
 									<td>
-										#{entry.rank}
-										{#if entry.score !== null}
-											<span class="score">{formatScore(entry.score)}</span>
-										{/if}
+										<span class="cell">
+											#{entry.rank}
+											<Rating bucket={entry.bucket} score={entry.score} inline />
+										</span>
 									</td>
 								{/each}
 							</tr>
@@ -240,6 +241,12 @@
 
 	th:first-child {
 		text-align: left;
+	}
+
+	.cell {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
 	}
 
 	tbody th {

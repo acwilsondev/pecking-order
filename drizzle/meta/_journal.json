@@ -64,6 +64,13 @@
       "when": 1798736317010,
       "tag": "0008_release_year",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798740217689,
+      "tag": "0009_rating_display",
+      "breakpoints": true
     }
   ]
 }

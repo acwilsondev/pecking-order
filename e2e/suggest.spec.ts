@@ -14,7 +14,9 @@ test('typing finds what is already there, on your list or not', async ({ page, a
 	await name.pressSequentially('pizz');
 	const suggestions = page.getByRole('region', { name: 'Suggestions' });
 	await expect(suggestions.getByRole('listitem')).toHaveCount(2);
-	await expect(suggestions.getByRole('link', { name: /Joe’s Pizza.*Your #1/ })).toBeVisible();
+	await expect(
+		suggestions.getByRole('link', { name: /Joe’s Pizza.*Yours.*Positive/ })
+	).toBeVisible();
 	await expect(page.getByRole('status')).toHaveText('2 suggestions.');
 	await expectPhoneFriendly(page);
 	await shot(page, '10-suggestions');

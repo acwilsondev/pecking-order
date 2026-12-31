@@ -10,9 +10,35 @@
 <p class="muted">Signed in as {data.username}</p>
 <Message {form} />
 
+<h2 id="ratings">Ratings</h2>
+<form
+	method="post"
+	action="?/ratings"
+	class="stack"
+	{@attach enhance(
+		() =>
+			({ update }) =>
+				update({ reset: false })
+	)}
+>
+	<div role="radiogroup" aria-labelledby="ratings">
+		<label class="check">
+			<input type="radio" name="ratings" value="score" checked={data.ratingDisplay === 'score'} />
+			Score
+		</label>
+		<p class="muted">A number such as 8.7, once a list has 5 items.</p>
+		<label class="check">
+			<input type="radio" name="ratings" value="mood" checked={data.ratingDisplay === 'mood'} />
+			Mood
+		</label>
+		<p class="muted">A face: positive, neutral or negative.</p>
+	</div>
+	<button>Save ratings</button>
+</form>
+
 {#if data.hasPassword}
 	<h2>Change password</h2>
-	<form method="post" class="stack" {@attach enhance()}>
+	<form method="post" action="?/password" class="stack" {@attach enhance()}>
 		<input class="visually-hidden" tabindex="-1" autocomplete="username" value={data.username} />
 		<label>
 			Current password
