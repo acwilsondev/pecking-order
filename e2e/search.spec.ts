@@ -220,6 +220,6 @@ test('the screens with nothing found, and with your own among suggestions', asyn
 	await shot(page, 'search-none');
 
 	await page.goto('/t/restaurants/add?name=Thai%20Garden');
-	await expect(page.getByRole('link', { name: /Thai Garden.*Yours.*10\.0/ })).toBeVisible();
+	await expect(page.getByRole('link', { name: /Thai Garden.*Your #1/ })).toBeVisible();
 	await shot(page, 'suggestion');
 });

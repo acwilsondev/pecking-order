@@ -42,7 +42,7 @@ async function choose(page: Page, choice: 'Score' | 'Mood') {
 	await expect(page.getByRole('status')).toHaveText('Saved.');
 }
 
-test('a list shows one rating per item, on the left, by the setting', async ({
+test('a list shows each rank on the left and one rating on the right, by the setting', async ({
 	page,
 	app,
 	user
@@ -51,13 +51,12 @@ test('a list shows one rating per item, on the left, by the setting', async ({
 	await page.goto('/t/restaurants');
 
 	await expect(rows(page).getByTestId('rating')).toHaveText(SCORES);
-	// The rank number is gone, and nothing but the rating stands for it.
-	await expect(rows(page).first()).toHaveText(/^\s*10\.0\s*Thai Garden/);
-	const [rating, name] = await Promise.all([
-		rows(page).first().getByTestId('rating').boundingBox(),
-		rows(page).first().getByTestId('name').boundingBox()
-	]);
-	expect(rating!.x).toBeLessThan(name!.x);
+	await expect(rows(page).getByTestId('rank')).toHaveText(['1', '2', '3', '4', '5']);
+	const [rank, name, rating] = await Promise.all(
+		['rank', 'name', 'rating'].map((id) => rows(page).first().getByTestId(id).boundingBox())
+	);
+	expect(rank!.x).toBeLessThan(name!.x);
+	expect(rating!.x).toBeGreaterThan(name!.x + name!.width);
 	await expectPhoneFriendly(page);
 	await shot(page, 'score');
 
@@ -68,6 +67,8 @@ test('a list shows one rating per item, on the left, by the setting', async ({
 
 	await expect(rows(page).getByTestId('rating')).toHaveText(MOODS);
 	await expect(rows(page).getByTestId('score')).toHaveCount(0);
+	// The mood takes the score's place, not the rank's.
+	await expect(rows(page).getByTestId('rank')).toHaveText(['1', '2', '3', '4', '5']);
 	await expect(rows(page).first().locator('svg')).toBeVisible();
 	await shot(page, 'mood');
 

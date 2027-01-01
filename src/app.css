@@ -312,6 +312,13 @@ ol.plain {
 	color: var(--muted);
 }
 
+.position {
+	min-width: 1.6em;
+	text-align: center;
+	color: var(--muted);
+	font-weight: 700;
+}
+
 .grow {
 	flex: 1;
 	min-width: 0;
