@@ -195,3 +195,36 @@ test('an archived topic shows your state and no buttons', async ({ page, app, us
 	await expect(page.getByTestId('ranked').getByRole('button')).toHaveCount(0);
 	await expect(page.getByRole('link', { name: /^Rate this/ })).toHaveCount(0);
 });
+
+test('keeps the page and says so when a save cannot reach the server', async ({
+	page,
+	context,
+	app,
+	user
+}) => {
+	const { url } = await theirList(app, user);
+	await page.goto(url);
+	const want = page.getByRole('button', { name: 'Want to try: Grease Pit' });
+	await want.scrollIntoViewIfNeeded();
+	const at = await scrolled(page);
+	await context.setOffline(true);
+
+	await want.click();
+
+	const alert = card(page, 'Grease Pit').getByRole('alert');
+	await expect(alert).toHaveText('Not saved. Check your connection and try again.');
+	await page.waitForTimeout(500);
+	expect(page.url()).toContain(url);
+	await expect(page.getByTestId('ranked').getByRole('listitem')).toHaveCount(5);
+	expect(await scrolled(page)).toBe(at);
+	expect(await app.db.select().from(wants)).toHaveLength(1);
+	await expectPhoneFriendly(page);
+	await shot(page, 'cards-offline');
+
+	// Back in reach, the same button saves and the message goes.
+	await context.setOffline(false);
+	await want.click();
+	await expect(page.getByRole('button', { name: 'Remove Grease Pit' })).toBeVisible();
+	await expect(alert).toHaveCount(0);
+	expect(await app.db.select().from(wants)).toHaveLength(2);
+});

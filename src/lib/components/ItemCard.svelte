@@ -21,6 +21,7 @@
 	// Lists use it now; profiles and the feed are to use it too.
 	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { refreshAll } from '$app/navigation';
 	import Poster from './Poster.svelte';
 	import Rating from './Rating.svelte';
 	import { subtitle } from '#lib/format.ts';
@@ -55,6 +56,8 @@
 	let card = $state<HTMLElement>();
 	let sending = false;
 	let changed = 0;
+	// The last save got no answer from the app.
+	let unsaved = $state(false);
 
 	// A tap has a count of clicks and a key press none; a key pressed again was meant.
 	function guard(event: MouseEvent) {
@@ -65,10 +68,19 @@
 		enhance(({ cancel }) => {
 			if (sending) return cancel();
 			sending = true;
-			return async ({ update }) => {
-				// Without going anywhere, so the scroll and the search stay. After a refusal too, the
-				// list is loaded again: the item may be gone.
-				await update({ navigate: false, refreshAll: true });
+			unsaved = false;
+			return async ({ result, update }) => {
+				// No signal, or the server failed. Loading the list again would fail too, and then the
+				// browser's own error page takes the place of the app.
+				if (result.type === 'error') {
+					unsaved = true;
+					sending = false;
+					return;
+				}
+				// After a refusal too: the item may be gone.
+				if (result.type !== 'redirect') await refreshAll();
+				// Without going anywhere, so the scroll and the search stay.
+				await update({ navigate: false, refreshAll: false });
 				sending = false;
 				changed = Date.now();
 				await tick();
@@ -131,6 +143,9 @@
 							</button>
 						</form>
 					</div>
+					{#if unsaved}
+						<p class="alert" role="alert">Not saved. Check your connection and try again.</p>
+					{/if}
 				{/if}
 			{/if}
 		</div>
@@ -183,6 +198,12 @@
 		z-index: 1;
 		font-size: 17px;
 		color: var(--text);
+	}
+
+	.alert {
+		position: relative;
+		z-index: 1;
+		margin: 0;
 	}
 
 	.row .primary {
