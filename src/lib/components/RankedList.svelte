@@ -31,6 +31,7 @@
 				{fields}
 				{slug}
 				{posters}
+				rank={entry.rank}
 				rating={entry}
 				note={entry.note}
 				ago={entry.ago}

@@ -33,6 +33,7 @@
 		fields,
 		slug,
 		posters = false,
+		rank,
 		rating,
 		note = '',
 		ago,
@@ -43,6 +44,8 @@
 		/** The topic's. */
 		slug: string;
 		posters?: boolean;
+		/** Its place in the list, left out where there is no list. */
+		rank?: number;
 		rating: { bucket: Bucket; score: number | null };
 		note?: string;
 		ago?: string;
@@ -98,7 +101,7 @@
 </script>
 
 {#snippet inside()}
-	<Rating bucket={rating.bucket} score={rating.score} />
+	{#if rank}<span class="position" data-testid="rank">{rank}</span>{/if}
 	{#if posters}<Poster path={item.posterPath} />{/if}
 	<span class="grow">
 		{#if yours}
@@ -111,6 +114,7 @@
 		{#if ago}<small>{ago}</small>{/if}
 		{#if note}<span class="note">{note}</span>{/if}
 	</span>
+	<Rating bucket={rating.bucket} score={rating.score} />
 {/snippet}
 
 {#if !yours}
