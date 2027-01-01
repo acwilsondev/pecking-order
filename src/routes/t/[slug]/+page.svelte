@@ -360,7 +360,7 @@
 	/* A long name is cut short here; it is whole on the button above and over the list below. */
 	.who {
 		display: block;
-		max-width: 5.5rem;
+		max-width: 4.3rem;
 		margin: 0 auto;
 		overflow: hidden;
 		text-overflow: ellipsis;

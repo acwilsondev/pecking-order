@@ -61,6 +61,11 @@ for (const [name, posters] of [
 				await page.setViewportSize({ width, height: 844 });
 				await page.goto(`/t/${slug}?tab=compare&with=${them.id}`);
 				await expect(page.getByTestId('shared').getByRole('row')).toHaveCount(TITLES.length + 1);
+				// Phones draw text at different widths. This is about the widest, and the same everywhere:
+				// Verdana, or DejaVu Sans where there is none.
+				await page.addStyleTag({
+					content: "body { font-family: Verdana, 'DejaVu Sans' !important }"
+				});
 				expect(await splitWords(page), `${setting} at ${width}px`).toEqual([]);
 				await expectPhoneFriendly(page);
 				const label = `${name.split(' ')[0]}${posters ? '-posters' : ''}`;
