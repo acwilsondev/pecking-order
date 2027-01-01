@@ -1,6 +1,7 @@
 /** What the add box offers from the app's own items. */
 import { and, eq, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { subtitle } from '../format.ts';
+import type { Bucket } from '../ranking/engine.ts';
 import { createGate } from './auth/gate.ts';
 import { createLimiter } from './auth/rate-limit.ts';
 import type { Db } from './db/index.ts';
@@ -15,7 +16,7 @@ export type Suggestion = {
 	name: string;
 	subtitle: string;
 	posterPath: string | null;
-	mine: { kind: 'ranked'; rank: number } | { kind: 'want' } | null;
+	mine: { kind: 'ranked'; bucket: Bucket; score: number | null } | { kind: 'want' } | null;
 };
 
 const LIMIT = 8;
@@ -76,16 +77,20 @@ export async function suggestItems(
 		rankedList(db, userId, topic.id),
 		wantList(db, userId, topic.id)
 	]);
-	const ranks = new Map(ranked.map((entry) => [entry.item.id, entry.rank]));
+	const rated = new Map(ranked.map((entry) => [entry.item.id, entry]));
 	const wants = new Set(saved.map((item) => item.id));
 	return rows.map((item) => {
-		const rank = ranks.get(item.id);
+		const entry = rated.get(item.id);
 		return {
 			id: item.id,
 			name: item.name,
 			subtitle: subtitle(topic.fields, item.fields),
 			posterPath: topic.source ? item.posterPath : null,
-			mine: rank ? { kind: 'ranked', rank } : wants.has(item.id) ? { kind: 'want' } : null
+			mine: entry
+				? { kind: 'ranked', bucket: entry.bucket, score: entry.score }
+				: wants.has(item.id)
+					? { kind: 'want' }
+					: null
 		};
 	});
 }

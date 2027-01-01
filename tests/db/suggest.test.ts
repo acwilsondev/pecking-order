@@ -110,7 +110,7 @@ describe('suggestions', () => {
 		const found = await suggestItems(db, user.id, topicId, 'taco');
 
 		expect(Object.fromEntries(found.map((s) => [s.name, s.mine]))).toEqual({
-			'Taco Town': { kind: 'ranked', rank: 1 },
+			'Taco Town': { kind: 'ranked', bucket: 'liked', score: null },
 			'Taco Truck': { kind: 'want' },
 			'Taco Temple': null
 		});

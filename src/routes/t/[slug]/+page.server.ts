@@ -1,13 +1,22 @@
+import { error, fail } from '@sveltejs/kit';
 import { rankedAgo, TIME_ZONE_COOKIE, timeZoneOr } from '#lib/dates.ts';
 import { fieldValue } from '#lib/format.ts';
 import type { FieldDef, Item } from '#lib/server/db/schema.ts';
 import { compare } from '#lib/server/compare.ts';
 import { getDb } from '#lib/server/db/app.ts';
+import { NotFound } from '#lib/server/errors.ts';
 import { attempt, requireUser, text } from '#lib/server/http.ts';
-import { itemOf, topicOr404 } from '#lib/server/pages.ts';
-import { otherRankers, rankedList, undated, type RankedEntry } from '#lib/server/rankings.ts';
-import { removeWant, wantList } from '#lib/server/wants.ts';
-import type { Actions, PageServerLoad } from './$types';
+import { getItem } from '#lib/server/items.ts';
+import { topicOr404 } from '#lib/server/pages.ts';
+import {
+	itemStates,
+	otherRankers,
+	rankedList,
+	undated,
+	type RankedEntry
+} from '#lib/server/rankings.ts';
+import { addWant, removeWant, wantList } from '#lib/server/wants.ts';
+import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 /** The filters for a list: one per extra field that has more than one value in it. */
 function filters(defs: FieldDef[], items: Item[], query: URLSearchParams) {
@@ -54,11 +63,17 @@ export const load: PageServerLoad = async ({ cookies, locals, params, url }) => 
 					compare(db, user.id, person.id, topic.id)
 				])
 			: [[], []];
+		const mine = await itemStates(
+			db,
+			user.id,
+			theirs.map((entry) => entry.item.id)
+		);
 		return {
 			topic,
 			tab,
 			people,
 			person,
+			mine: Object.fromEntries(mine),
 			theirs: theirs.map(undated),
 			shared: shared.map(({ item, a, b }) => ({ item, a: undated(a), b: undated(b) }))
 		};
@@ -87,7 +102,7 @@ export const load: PageServerLoad = async ({ cookies, locals, params, url }) => 
 	const timeZone = timeZoneOr(cookies.get(TIME_ZONE_COOKIE));
 	const now = new Date();
 	const shown = all.filter((entry) => matching(entry.item, active));
-	// Each keeps its rank number and score; only the order on screen changes.
+	// Each keeps its rank and score; only the order on screen changes.
 	if (sort) shown.sort(SORTS[sort]);
 	return {
 		topic,
@@ -103,14 +118,25 @@ export const load: PageServerLoad = async ({ cookies, locals, params, url }) => 
 	};
 };
 
+/** Saves an item for later from its card, or takes it off again. */
+async function changeWant({ request, locals, params }: RequestEvent, change: typeof addWant) {
+	const user = requireUser(locals);
+	const topic = await topicOr404(getDb(), params.slug);
+	const form = await request.formData();
+	return attempt(async () => {
+		try {
+			const item = await getItem(getDb(), text(form, 'itemId'));
+			if (item.topicId !== topic.id) error(404, 'No such item.');
+			await change(getDb(), user.id, item.id);
+		} catch (e) {
+			// Said on the list itself, which is then shown without it.
+			if (!(e instanceof NotFound)) throw e;
+			return fail(404, { message: 'That has been deleted since this list was shown.' });
+		}
+	});
+}
+
 export const actions: Actions = {
-	unwant: async ({ request, locals, params }) => {
-		const user = requireUser(locals);
-		const topic = await topicOr404(getDb(), params.slug);
-		const form = await request.formData();
-		return attempt(async () => {
-			const item = await itemOf(getDb(), topic, text(form, 'itemId'));
-			await removeWant(getDb(), user.id, item.id);
-		});
-	}
+	want: (event) => changeWant(event, addWant),
+	unwant: (event) => changeWant(event, removeWant)
 };

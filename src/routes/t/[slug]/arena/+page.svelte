@@ -2,6 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import Poster from '#lib/components/Poster.svelte';
+	import { focusWhenLive } from '#lib/focus.ts';
 	import { postAction } from '#lib/post-action.ts';
 	import { pairKey, pickPair, type Pair } from '#lib/ranking/arena.ts';
 	import { BUCKETS } from '#lib/ranking/engine.ts';
@@ -63,8 +64,6 @@
 		next();
 		return () => clearTimeout(timer);
 	});
-
-	const focus = (node: HTMLElement) => node.focus();
 
 	/** A random id. `crypto.randomUUID` is missing on an app served over plain HTTP. */
 	function newId(): string {
@@ -215,7 +214,7 @@
 
 	{#if failure}
 		{#key turn}
-			<h1 tabindex="-1" {@attach focus}>Not saved</h1>
+			<h1 tabindex="-1" {@attach focusWhenLive}>Not saved</h1>
 		{/key}
 		<p class="alert" role="alert">{failure.message}</p>
 		<div class="stack">
@@ -227,13 +226,13 @@
 		</div>
 	{:else if stopped}
 		{#key turn}
-			<h1 tabindex="-1" {@attach focus}>Your matchups</h1>
+			<h1 tabindex="-1" {@attach focusWhenLive}>Your matchups</h1>
 		{/key}
 		{@render summary()}
 		<div class="stack">{@render back()}</div>
 	{:else if sides}
 		{#key turn}
-			<h1 tabindex="-1" {@attach focus}>Which do you prefer?</h1>
+			<h1 tabindex="-1" {@attach focusWhenLive}>Which do you prefer?</h1>
 		{/key}
 		<div class="versus">
 			{#each sides as [side, item] (side)}
@@ -261,7 +260,7 @@
 		</div>
 	{:else if turn}
 		{#key turn}
-			<h1 tabindex="-1" {@attach focus}>You’re sure!</h1>
+			<h1 tabindex="-1" {@attach focusWhenLive}>You’re sure!</h1>
 		{/key}
 		{@render summary()}
 		<div class="stack">

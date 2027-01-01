@@ -1,6 +1,7 @@
 import { and, asc, count, eq, ne, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.ts';
 import { users, type User } from '../db/schema.ts';
+import { RATING_DISPLAYS } from '../../ratings.ts';
 import { InputError, NotFound } from '../errors.ts';
 import { cleanText, isId } from '../input.ts';
 import { hashPassword, verifyPassword } from './password.ts';
@@ -56,6 +57,13 @@ export async function getUser(db: Db, id: string): Promise<User> {
 	const [user] = isId(id) ? await db.select().from(users).where(eq(users.id, id)) : [];
 	if (!user) throw new NotFound('No such user.');
 	return user;
+}
+
+export async function setRatingDisplay(db: Db, id: string, choice: string) {
+	const ratingDisplay = RATING_DISPLAYS.find((known) => known === choice);
+	if (!ratingDisplay) throw new InputError('Choose score or mood.');
+	await db.update(users).set({ ratingDisplay }).where(eq(users.id, id));
+	return ratingDisplay;
 }
 
 /** The first account. Returns null when there already is one. */

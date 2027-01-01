@@ -218,3 +218,81 @@ test('what was typed or picked for one topic is not carried to another’s add s
 	await expect(heading(page, 'Add to Movies')).toBeVisible();
 	await expect(page.getByLabel('Name')).toHaveValue('');
 });
+
+// A tap on a header link while a jump is loading starts another navigation. The address still names
+// where the jump went, and the screen is still the old one.
+for (const link of ['Account', 'Pecking Order']) {
+	test(`the old screen stays unusable when “${link}” is tapped during a jump back`, async ({
+		page,
+		app,
+		user
+	}) => {
+		const alpha = await ranked(app.db, user, 'Alpha', 'Springfield');
+		await ranked(app.db, user, 'Beta', 'Shelbyville');
+		await page.goto('/t/restaurants');
+		await page.getByRole('link', { name: /Alpha/ }).click();
+		await expect(heading(page, 'Alpha')).toBeVisible();
+		await page.getByRole('link', { name: '← Restaurants' }).click();
+		await page.getByRole('link', { name: /Beta/ }).click();
+		await page.getByLabel('Note').fill('words about Beta');
+		await slow(page, 1500);
+
+		await page.evaluate(() => history.go(-2));
+		await expect(page).toHaveURL(new RegExp(alpha.id), { timeout: 1000 });
+		await page.getByRole('link', { name: link }).click();
+		// Long enough for the tap to have started its own navigation, not for it to have ended.
+		await page.waitForTimeout(400);
+
+		await expect(page.locator('main')).toHaveAttribute('inert', '');
+		const save = await page.getByRole('button', { name: 'Save', exact: true }).boundingBox();
+		await page.mouse.click(save!.x + save!.width / 2, save!.y + save!.height / 2);
+		await page.waitForTimeout(2000);
+		expect(await noteOf(app.db, alpha.id)).toBe('note of Alpha');
+		// And nothing stays unusable once it has arrived.
+		await expect(page.locator('main')).not.toHaveAttribute('inert');
+	});
+}
+
+test('a screen is usable again after jumps that end early', async ({ page, app, user }) => {
+	await ranked(app.db, user, 'Alpha', 'Springfield');
+	await page.goto('/t/restaurants');
+	await page.getByRole('link', { name: /Alpha/ }).click();
+	await expect(heading(page, 'Alpha')).toBeVisible();
+	await slow(page, 800);
+
+	// Back, and forward again before it has loaded.
+	await page.goBack({ waitUntil: 'commit' });
+	await page.goForward({ waitUntil: 'commit' });
+	await expect(heading(page, 'Alpha')).toBeVisible();
+	await expect(page.locator('main')).not.toHaveAttribute('inert');
+	await page.waitForTimeout(1500);
+	await expect(page.locator('main')).not.toHaveAttribute('inert');
+
+	// Back, then the link to where one already is.
+	await page.goBack({ waitUntil: 'commit' });
+	await page.getByRole('link', { name: 'Pecking Order' }).click();
+	await expect(heading(page, 'What are you ranking?')).toBeVisible();
+	await expect(page.locator('main')).not.toHaveAttribute('inert');
+});
+
+for (const [screen, path, name] of [
+	['the arena', '/t/restaurants/arena', 'Which do you prefer?'],
+	['a rank screen', '/t/restaurants/rank/', 'How was it?']
+] as const) {
+	test(`going back to ${screen} puts the focus on its heading`, async ({ page, app, user }) => {
+		const alpha = await ranked(app.db, user, 'Alpha', 'Springfield');
+		await ranked(app.db, user, 'Beta', 'Shelbyville');
+		await page.goto('/t/restaurants');
+		await page.goto('/account');
+		await page.goto(path.endsWith('/') ? `${path}${alpha.id}` : path);
+		await expect(question(page, name)).toBeFocused();
+		await page.getByRole('link', { name: 'Account' }).click();
+		await expect(heading(page, 'Alex')).toBeVisible();
+		await slow(page, 300);
+
+		await page.goBack();
+
+		await expect(question(page, name)).toBeFocused();
+		await expect(page.locator('main')).not.toHaveAttribute('inert');
+	});
+}

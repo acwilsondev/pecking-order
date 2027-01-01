@@ -5,7 +5,9 @@
 	import DetailsFields from '#lib/components/DetailsFields.svelte';
 	import Message from '#lib/components/Message.svelte';
 	import Poster from '#lib/components/Poster.svelte';
-	import { formatScore } from '#lib/format.ts';
+	import { focusWhenLive } from '#lib/focus.ts';
+	import Rating from '#lib/components/Rating.svelte';
+	import { page } from '$app/state';
 	import { postAction } from '#lib/post-action.ts';
 	import { answer, opponentIndex, start, type Bucket, type Result } from '#lib/ranking/engine.ts';
 
@@ -13,13 +15,14 @@
 
 	const feelings: [Bucket, string][] = [
 		['liked', 'Liked it'],
-		['fine', 'It was fine'],
+		['fine', 'Neutral'],
 		['disliked', "Didn't like it"]
 	];
 
 	type Placed = {
 		rank: number;
 		total: number;
+		bucket: Bucket;
 		score: number | null;
 		note: string;
 		doneOn: string | null;
@@ -37,11 +40,12 @@
 	let ready = $state(false);
 	onMount(() => void (ready = true));
 
+	const back = $derived(data.back ?? `/t/${data.topic.slug}`);
+	const backLabel = $derived(data.back ? 'Back to the list' : `Back to ${data.topic.name}`);
+
 	const order = $derived(data.orders[bucket]);
 	const placement = $derived(results.reduce((p, a) => answer(p, a.result), start(order.length)));
 	const opponent = $derived(order[opponentIndex(placement) ?? -1]);
-
-	const focus = (node: HTMLElement) => node.focus();
 
 	function choose(feeling: Bucket) {
 		bucket = feeling;
@@ -97,7 +101,7 @@
 {#if step === 'feeling'}
 	{#if problem}<p class="alert" role="alert">{problem}</p>{/if}
 	<p class="muted">{data.item.name}</p>
-	<h1 tabindex="-1" {@attach focus}>How was it?</h1>
+	<h1 tabindex="-1" {@attach focusWhenLive}>How was it?</h1>
 	<div class="stack">
 		{#each feelings as [value, label] (value)}
 			<button class="big" disabled={!ready} onclick={() => choose(value)}>{label}</button>
@@ -105,7 +109,7 @@
 	</div>
 {:else if step === 'matchup' && opponent}
 	{#key results.length}
-		<h1 tabindex="-1" {@attach focus}>Which did you prefer?</h1>
+		<h1 tabindex="-1" {@attach focusWhenLive}>Which did you prefer?</h1>
 	{/key}
 	<div class="versus">
 		<button data-testid="new-item" onclick={() => reply('new')}>
@@ -124,25 +128,23 @@
 		<button class="quiet" onclick={undo}>Undo</button>
 	</div>
 {:else if step === 'saving'}
-	<h1 tabindex="-1" {@attach focus}>Saving…</h1>
+	<h1 tabindex="-1" {@attach focusWhenLive}>Saving…</h1>
 {:else if step === 'failed'}
-	<h1 tabindex="-1" {@attach focus}>Not saved</h1>
+	<h1 tabindex="-1" {@attach focusWhenLive}>Not saved</h1>
 	<p class="alert" role="alert">{failure.message}</p>
 	<div class="stack">
 		{#if failure.retry}
 			<button class="primary" onclick={save}>Try again</button>
 		{/if}
-		<a class="button" href="/t/{data.topic.slug}">Back to {data.topic.name}</a>
+		<a class="button" href={back}>{backLabel}</a>
 	</div>
 {:else if step === 'done' && placed}
-	<h1 tabindex="-1" {@attach focus}>{data.item.name}</h1>
+	<h1 tabindex="-1" {@attach focusWhenLive}>{data.item.name}</h1>
 	<div class="card placed" data-testid="placed">
 		{#if data.topic.posters}<Poster path={data.item.posterPath} width={92} />{/if}
-		{#if placed.score !== null}
-			<span class="big-score">{formatScore(placed.score)}</span>
-		{/if}
+		<Rating bucket={placed.bucket} score={placed.score} big />
 		<span>#{placed.rank} of {placed.total} in {data.topic.name}</span>
-		{#if placed.score === null}
+		{#if placed.score === null && page.data.user?.ratingDisplay === 'score'}
 			<span class="muted">Scores show once you have ranked 5.</span>
 		{/if}
 	</div>
@@ -155,14 +157,14 @@
 		{@attach enhance(
 			() =>
 				({ update }) =>
-					update({ reset: false })
+					update({ reset: false, navigate: false })
 		)}
 	>
 		<DetailsFields note={placed.note} doneOn={placed.doneOn} />
 		<button>Save</button>
 	</form>
 	<div class="stack after">
-		<a class="button primary" href="/t/{data.topic.slug}">Back to {data.topic.name}</a>
+		<a class="button primary" href={back}>{backLabel}</a>
 		<a class="button quiet" href="/t/{data.topic.slug}/add">Add another</a>
 	</div>
 {/if}
@@ -201,13 +203,6 @@
 		align-items: center;
 		gap: 4px;
 		margin-bottom: 16px;
-	}
-
-	.big-score {
-		font-size: 56px;
-		font-weight: 800;
-		line-height: 1.1;
-		color: var(--accent);
 	}
 
 	.after {

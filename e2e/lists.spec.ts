@@ -20,8 +20,11 @@ test('filters a list by an extra field', async ({ page, app, user }) => {
 
 	await page.getByLabel('Cuisine').selectOption('Thai');
 	await expect(page.getByTestId('ranked').getByRole('listitem')).toHaveCount(2);
-	// Ranks stay those of the whole list.
-	await expect(page.getByTestId('ranked')).toContainText('3');
+	// Ratings stay those of the whole list: too short for scores, so moods.
+	await expect(page.getByTestId('ranked').getByTestId('rating')).toHaveText([
+		'Positive',
+		'Positive'
+	]);
 	expect(await names(page)).toEqual(['Thai Garden', 'Bangkok Corner']);
 	await expectPhoneFriendly(page);
 	await shot(page, '10-filtered');
@@ -124,7 +127,11 @@ test('shows another person’s list and what you both ranked', async ({ page, ap
 	await page.getByRole('link', { name: 'Robin' }).click();
 
 	const both = page.getByTestId('shared').getByRole('row');
-	await expect(both).toHaveText([/You\s*Robin/, /Both Know It\s*#1\s*#3/, /Also Both\s*#2\s*#1/]);
+	await expect(both).toHaveText([
+		/You\s*Robin/,
+		/Both Know It\s*#1\s*Positive\s*#3\s*Positive/,
+		/Also Both\s*#2\s*Positive\s*#1\s*Positive/
+	]);
 	expect(await names(page)).toEqual(['Also Both', 'Only Robin', 'Both Know It']);
 	await expectPhoneFriendly(page);
 	await shot(page, '14-compare');

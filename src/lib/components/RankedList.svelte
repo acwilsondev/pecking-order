@@ -1,6 +1,5 @@
 <script lang="ts">
-	import Poster from './Poster.svelte';
-	import { formatScore, subtitle } from '#lib/format.ts';
+	import ItemCard, { type CardState } from './ItemCard.svelte';
 	import type { FieldDef } from '#lib/server/db/schema.ts';
 	import type { OthersEntry } from '#lib/server/rankings.ts';
 
@@ -8,32 +7,41 @@
 		entries,
 		fields,
 		slug,
-		posters = false
+		posters = false,
+		shown,
+		yours
 	}: {
 		/** `ago` says when it was ranked; only your own list has it. */
 		entries: (OthersEntry & { ago?: string })[];
 		fields: FieldDef[];
 		slug: string;
 		posters?: boolean;
+		/** The items a search has left, by id. The others stay, unseen. */
+		shown?: ReadonlySet<string>;
+		/** On somebody else's list: what each card says of you, by item. */
+		yours?: (id: string) => CardState;
 	} = $props();
 </script>
 
-<ol class="plain" data-testid="ranked">
+<ol class={['plain', { long: entries.length > 100 }]} data-testid="ranked">
 	{#each entries as entry (entry.item.id)}
-		<li>
-			<a class="entry" href="/t/{slug}/item/{entry.item.id}">
-				<span class="position">{entry.rank}</span>
-				{#if posters}<Poster path={entry.item.posterPath} />{/if}
-				<span class="grow">
-					<strong data-testid="name">{entry.item.name}</strong>
-					<small>{subtitle(fields, entry.item.fields)}</small>
-					{#if entry.ago}<small>{entry.ago}</small>{/if}
-					{#if entry.note}<span class="note">{entry.note}</span>{/if}
-				</span>
-				{#if entry.score !== null}
-					<span class="score" data-testid="score">{formatScore(entry.score)}</span>
-				{/if}
-			</a>
+		<li id="item-{entry.item.id}" hidden={shown && !shown.has(entry.item.id)}>
+			<ItemCard
+				item={entry.item}
+				{fields}
+				{slug}
+				{posters}
+				rating={entry}
+				note={entry.note}
+				ago={entry.ago}
+				yours={yours?.(entry.item.id)}
+			/>
 		</li>
 	{/each}
 </ol>
+
+<style>
+	li {
+		scroll-margin: 8px;
+	}
+</style>

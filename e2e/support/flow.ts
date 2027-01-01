@@ -1,7 +1,7 @@
 /** Steps of the add-and-rank flow, as a person would take them. */
 import { expect, type Page } from '@playwright/test';
 
-export type Feeling = 'Liked it' | 'It was fine' | "Didn't like it";
+export type Feeling = 'Liked it' | 'Neutral' | "Didn't like it";
 
 export const question = (page: Page, name: string) => page.getByRole('heading', { name });
 export const matchup = (page: Page) => question(page, 'Which did you prefer?');

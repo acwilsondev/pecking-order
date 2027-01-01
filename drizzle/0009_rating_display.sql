@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "rating_display" text DEFAULT 'score' NOT NULL;

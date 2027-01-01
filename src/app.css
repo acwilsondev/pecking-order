@@ -10,6 +10,9 @@
 	--accent-bg: #e6f3eb;
 	--danger: #b3261e;
 	--danger-bg: #fdeceb;
+	--positive: #1f7a43;
+	--neutral: #8a5a00;
+	--negative: #b3261e;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -24,6 +27,9 @@
 		--accent-bg: #12261e;
 		--danger: #ff8a80;
 		--danger-bg: #2c1513;
+		--positive: #5bd46d;
+		--neutral: #ffcc4d;
+		--negative: #ff8a80;
 	}
 }
 
@@ -162,12 +168,19 @@ textarea {
 	background: var(--box);
 }
 
+/* Example text: plainly not typed, and still readable. */
+::placeholder {
+	color: var(--muted);
+	opacity: 1;
+}
+
 input:disabled {
 	background: var(--bg);
 	color: var(--muted);
 }
 
-input[type='checkbox'] {
+input[type='checkbox'],
+input[type='radio'] {
 	width: 24px;
 	min-height: 24px;
 	accent-color: var(--accent);
@@ -268,6 +281,17 @@ ol.plain {
 	white-space: nowrap;
 }
 
+/* A long list is not laid out where nobody is looking, so that narrowing it stays quick. */
+.long > li {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 76px;
+}
+
+/* Nothing of such a row may be drawn outside it, so its focus ring goes inside. */
+.long > li :focus-visible {
+	outline-offset: -3px;
+}
+
 /* A row in a list of topics or items. */
 .entry {
 	justify-content: flex-start;
@@ -295,19 +319,6 @@ ol.plain {
 
 .icon {
 	font-size: 28px;
-}
-
-.position {
-	min-width: 1.6em;
-	text-align: center;
-	color: var(--muted);
-	font-weight: 700;
-}
-
-.score {
-	font-weight: 800;
-	font-variant-numeric: tabular-nums;
-	color: var(--accent);
 }
 
 .heading {

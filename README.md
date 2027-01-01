@@ -7,6 +7,11 @@ times. Your list orders itself, and each item gets a score from its place in it.
 group take 7 questions at most.
 
 - **Topics** you define: restaurants, movies, books, anything, each with a few extra fields.
+- **Score or mood.** See ratings as a number or as a positive, neutral or negative face, whichever
+  you choose under **Account**. Lists too short for scores show faces to everyone.
+- **Search** a list of 10 or more by name, original title or extra field, forgiving case, accents
+  and punctuation.
+- **Rate or save from a card** on somebody else's list, and come back to where you were.
 - **Ranked and want-to-try lists**, filtered by those fields, with notes and dates. Each ranking
   says how long ago it was made, and the list sorts by that, to find old opinions worth another look.
 - **You sure?** puts what you have ranked head to head again, a pair at a time. Each answer is

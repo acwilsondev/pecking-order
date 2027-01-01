@@ -225,6 +225,52 @@ export async function rankedList(db: Db, userId: string, topicId: string): Promi
 	}));
 }
 
+/** What somebody already has of an item. Nothing at all has no state. */
+export type ItemState = { kind: 'want' } | { kind: 'rated'; bucket: Bucket; score: number | null };
+
+/**
+ * The reader's own state for each of these items, whatever their topics, in one query: for cards
+ * of what somebody else rated.
+ */
+export async function itemStates(
+	db: Db,
+	userId: string,
+	itemIds: string[]
+): Promise<Map<string, ItemState>> {
+	if (!itemIds.length) return new Map();
+	type Row = {
+		item_id: string;
+		bucket: Bucket | null;
+		position: number;
+		size: number;
+		total: number;
+	};
+	// A score depends on the whole list, so it is counted before the items asked for are picked.
+	const rows = await db.execute<Row>(sql`
+		with mine as (
+			select item_id, bucket, position,
+				(count(*) over (partition by topic_id, bucket))::int as size,
+				(count(*) over (partition by topic_id))::int as total
+			from rankings where user_id = ${userId}
+		)
+		select item_id, bucket, position, size, total from mine where item_id in ${itemIds}
+		union all
+		select item_id, null, 0, 0, 0 from wants where user_id = ${userId} and item_id in ${itemIds}
+	`);
+	return new Map(
+		rows.map(({ item_id, bucket, position, size, total }): [string, ItemState] => [
+			item_id,
+			bucket
+				? {
+						kind: 'rated',
+						bucket,
+						score: total >= SCORES_VISIBLE_FROM ? score(bucket, position, size) : null
+					}
+				: { kind: 'want' }
+		])
+	);
+}
+
 /** The people who have ranked something in a topic, or one item, apart from `userId`. */
 export function otherRankers(
 	db: Db,
