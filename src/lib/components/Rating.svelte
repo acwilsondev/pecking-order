@@ -47,6 +47,7 @@
 		flex-direction: column;
 		align-items: center;
 		min-width: 3.6rem;
+		white-space: nowrap;
 		line-height: 1.2;
 	}
 

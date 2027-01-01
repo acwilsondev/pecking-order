@@ -213,7 +213,11 @@
 			{#if data.shared.length}
 				<table data-testid="shared">
 					<thead>
-						<tr><th></th><th>You</th><th>{data.person.displayName}</th></tr>
+						<tr>
+							<th></th>
+							<th>You</th>
+							<th><span class="who">{data.person.displayName}</span></th>
+						</tr>
 					</thead>
 					<tbody>
 						{#each data.shared as { item, a, b } (item.id)}
@@ -228,7 +232,7 @@
 									<td>
 										<span class="cell">
 											#{entry.rank}
-											<Rating bucket={entry.bucket} score={entry.score} inline />
+											<Rating bucket={entry.bucket} score={entry.score} />
 										</span>
 									</td>
 								{/each}
@@ -309,8 +313,13 @@
 		gap: 12px;
 	}
 
+	/* A poster goes above its title: beside it, a long word would not fit on a narrow phone. */
 	th a {
-		gap: 8px;
+		flex-direction: column;
+		align-items: flex-start;
+		justify-content: center;
+		gap: 4px;
+		padding: 0;
 	}
 
 	li .row {
@@ -334,8 +343,8 @@
 
 	th,
 	td {
-		padding: 4px 10px;
-		text-align: right;
+		padding: 4px 6px;
+		text-align: center;
 		border-bottom: 1px solid var(--line);
 	}
 
@@ -343,10 +352,25 @@
 		text-align: left;
 	}
 
+	/* The titles take what is left, so the two narrow columns must not give way mid-word. */
+	thead th {
+		white-space: nowrap;
+	}
+
+	/* A long name is cut short here; it is whole on the button above and over the list below. */
+	.who {
+		display: block;
+		max-width: 5.5rem;
+		margin: 0 auto;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
 	.cell {
+		white-space: nowrap;
 		display: flex;
 		flex-direction: column;
-		align-items: flex-end;
+		align-items: center;
 	}
 
 	tbody th {
