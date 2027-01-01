@@ -79,10 +79,17 @@
 				}
 				// After a refusal too: the item may be gone.
 				if (result.type !== 'redirect') await refreshAll();
-				// Without going anywhere, so the scroll and the search stay.
-				await update({ navigate: false, refreshAll: false });
+				// Somebody typing or tapping elsewhere meanwhile keeps their place.
+				const focused = document.activeElement;
+				const elsewhere = focused && focused !== document.body && !card?.contains(focused);
+				// Applying a success moves the focus to the page, so it is left out then. Without going
+				// anywhere, so the scroll and the search stay.
+				if (!(elsewhere && result.type === 'success')) {
+					await update({ navigate: false, refreshAll: false });
+				}
 				sending = false;
 				changed = Date.now();
+				if (elsewhere) return;
 				await tick();
 				// The button that was used has gone; the next one takes its place.
 				card?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });

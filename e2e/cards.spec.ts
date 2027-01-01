@@ -228,3 +228,31 @@ test('keeps the page and says so when a save cannot reach the server', async ({
 	await expect(alert).toHaveCount(0);
 	expect(await app.db.select().from(wants)).toHaveLength(2);
 });
+
+test('a slow save leaves the focus where the person has since put it', async ({
+	page,
+	app,
+	user
+}) => {
+	const { robin, url } = await theirList(app, user);
+	for (const name of ['Noodle Bar', 'Taco Town', 'Dosa Spot', 'Bread', 'Pie Shop']) {
+		await seedRank(app.db, robin, await seedItem(app.db, user, name));
+	}
+	await page.goto(url);
+	await page.route('**/*', async (route) => {
+		if (route.request().method() === 'POST') await new Promise((done) => setTimeout(done, 700));
+		await route.continue();
+	});
+	const box = page.getByRole('searchbox', { name: 'Search' });
+
+	await page.getByRole('button', { name: 'Want to try: Corner Diner' }).click();
+	await box.click();
+	await box.pressSequentially('spot', { delay: 300 });
+
+	await expect(box).toBeFocused();
+	await expect(box).toHaveValue('spot');
+	expect(await app.db.select().from(wants)).toHaveLength(2);
+	// And the card did change, out of sight.
+	await box.fill('');
+	await expect(page.getByRole('button', { name: 'Remove Corner Diner' })).toBeVisible();
+});
