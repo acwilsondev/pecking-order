@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto';
 import { asc, eq } from 'drizzle-orm';
 import { getConnection } from './connections.ts';
 import type { Db } from './db/index.ts';
-import { items, topics, type FieldDef, type Topic } from './db/schema.ts';
+import { items, topics, type FieldDef, type SourceId, type Topic } from './db/schema.ts';
 import { InputError, NotFound } from './errors.ts';
+import { SOURCES } from './sources.ts';
 import { cleanText, isId } from './input.ts';
 
 export type TopicInput = {
@@ -18,12 +19,6 @@ export type TopicInput = {
 };
 
 const MAX_FIELDS = 8;
-
-/** The fields a film's details are kept in, under the topic's own field keys. */
-export const SOURCE_FIELDS: FieldDef[] = [
-	{ key: 'year', label: 'Release year', type: 'number' },
-	{ key: 'director', label: 'Director', type: 'text' }
-];
 
 const slugify = (text: string, fallback: string) =>
 	text
@@ -86,21 +81,24 @@ function cleanFields(input: TopicInput['fields'], existing: FieldDef[]): FieldDe
 }
 
 /** A topic with a source keeps its source's fields; turning the source on adds them. */
-function withSourceFields(fields: FieldDef[], turningOn: boolean): FieldDef[] {
-	const missing = SOURCE_FIELDS.filter((wanted) => !fields.some((f) => f.key === wanted.key));
+function withSourceFields(fields: FieldDef[], source: SourceId, turningOn: boolean): FieldDef[] {
+	const wanted = SOURCES[source].fields;
+	const name = source === 'tmdb' ? 'TMDB' : 'Open Library';
+	const missing = wanted.filter((field) => !fields.some((f) => f.key === field.key));
 	if (!missing.length) return fields;
 	if (!turningOn) {
 		const names = missing.map((f) => f.label).join(' and ');
 		throw new InputError(`Set the source to None first, then remove ${names}.`);
 	}
 	if (fields.length + missing.length > MAX_FIELDS) {
+		const labels = wanted.map((f) => f.label).join(' and ');
 		throw new InputError(
-			`TMDB needs fields for Release year and Director, and a topic can have ${MAX_FIELDS} at most. Remove a field first.`
+			`${name} needs fields for ${labels}, and a topic can have ${MAX_FIELDS} at most. Remove a field first.`
 		);
 	}
 	for (const { label } of missing) {
 		if (fields.some((f) => f.label.toLowerCase() === label.toLowerCase())) {
-			throw new InputError(`TMDB needs its own ${label} field. Rename the one you have first.`);
+			throw new InputError(`${name} needs its own ${label} field. Rename the one you have first.`);
 		}
 	}
 	return [...fields, ...missing];
@@ -117,11 +115,11 @@ export async function saveTopic(db: Db, input: TopicInput, id?: string): Promise
 		source: input.source === undefined ? (existing?.source ?? null) : input.source
 	};
 	if (values.source) {
-		const turningOn = !existing?.source;
-		if (turningOn && !(await getConnection(db))) {
+		const turningOn = existing?.source !== values.source;
+		if (turningOn && values.source === 'tmdb' && !(await getConnection(db))) {
 			throw new InputError('Add a TMDB key under Admin → Connections first.');
 		}
-		values.fields = withSourceFields(values.fields, turningOn);
+		values.fields = withSourceFields(values.fields, values.source, turningOn);
 	}
 
 	if (existing) {
@@ -181,7 +179,7 @@ export async function useTmdb(
 		const before = await lockedTopic(tx, id);
 		assertOpen(before);
 		const topic = await saveTopic(tx, { ...before, source: 'tmdb' }, before.id);
-		if (before.source) return { topic, undo: null };
+		if (before.source === 'tmdb') return { topic, undo: null };
 		const added = topic.fields
 			.map((f) => f.key)
 			.filter((key) => !before.fields.some((f) => f.key === key));
@@ -197,12 +195,12 @@ export async function undoTmdb(db: Db, id: string, undo: TmdbUndo): Promise<Topi
 	return db.transaction(async (tx) => {
 		const topic = await lockedTopic(tx, id);
 		assertOpen(topic);
-		if (!topic.source) throw new InputError(`TMDB is already off for ${topic.name}.`);
+		if (topic.source !== 'tmdb') throw new InputError(`TMDB is already off for ${topic.name}.`);
 		// It came back through the browser: only the source's own fields can have been added.
-		if (!undo.added.every((key) => SOURCE_FIELDS.some((f) => f.key === key))) {
+		if (!undo.added.every((key) => SOURCES.tmdb.fields.some((f) => f.key === key))) {
 			throw new InputError('That can’t be undone here. Change it under Topics.');
 		}
-		for (const wanted of SOURCE_FIELDS.filter((f) => undo.added.includes(f.key))) {
+		for (const wanted of SOURCES.tmdb.fields.filter((f) => undo.added.includes(f.key))) {
 			const now = topic.fields.find((f) => f.key === wanted.key);
 			if (now?.label !== wanted.label || now.type !== wanted.type) {
 				throw new InputError(

@@ -1,33 +1,29 @@
 /**
- * Items that are films on TMDB. A linked item is an ordinary item with a source id, so ranking,
- * lists and compare treat it like any other. Requests to TMDB are made before a transaction
- * starts, never inside one.
+ * Items linked to something elsewhere, such as a film on TMDB. A linked item is an ordinary item
+ * with a source id, so ranking, lists and compare treat it like any other. Requests to a source are
+ * made before a transaction starts, never inside one.
  */
-import { and, asc, eq, isNotNull, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, lt, sql } from 'drizzle-orm';
 import { createLimiter } from './auth/rate-limit.ts';
 import { getConnection, withTmdb } from './connections.ts';
 import type { Db } from './db/index.ts';
-import { items, type FieldValues, type Item, type Topic } from './db/schema.ts';
+import { items, type FieldValues, type Item, type SourceId, type Topic } from './db/schema.ts';
 import { InputError, NotFound } from './errors.ts';
 import { findExact, getItem, nameKey } from './items.ts';
 import { describeError } from './log.ts';
-import { TmdbError, type Film, type FilmDetails, type Tmdb, type TmdbProblem } from './tmdb.ts';
+import { filmDetails, SOURCES, TMDB_PROBLEMS, type Details } from './sources.ts';
+import { TmdbError, type Film, type Tmdb } from './tmdb.ts';
 import { assertOpen, assertStillOpen, getTopic } from './topics.ts';
 
 /** Searches, not requests to the app: each one is passed on to TMDB. */
 export const searches = createLimiter({ max: 40, windowMs: 10_000 });
 
-const SEARCH_PROBLEMS: Record<TmdbProblem, string> = {
-	refused: 'TMDB refused the app’s key. An admin can check it under Connections.',
-	busy: 'TMDB is busy. Try again in a moment.',
-	unavailable: 'TMDB can’t be reached right now.',
-	'not-found': 'TMDB can’t be reached right now.'
-};
-
 export type SearchAnswer = { results: Film[]; problem: string | null };
 
 export const canSearch = async (db: Db, topic: Topic): Promise<boolean> =>
-	topic.source === 'tmdb' && !topic.archived && Boolean(await getConnection(db));
+	!topic.archived &&
+	// Only TMDB needs a key.
+	(topic.source === 'openlibrary' || (topic.source === 'tmdb' && Boolean(await getConnection(db))));
 
 /** Films matching the words. A problem at TMDB is a line to show, never an error. */
 export async function searchFilms(db: Db, query: string): Promise<SearchAnswer> {
@@ -38,53 +34,34 @@ export async function searchFilms(db: Db, query: string): Promise<SearchAnswer> 
 		return { results: (await withTmdb(db, (t) => t.search(words))) ?? [], problem: null };
 	} catch (error) {
 		if (!(error instanceof TmdbError)) throw error;
-		return { results: [], problem: SEARCH_PROBLEMS[error.problem] };
+		return { results: [], problem: TMDB_PROBLEMS[error.problem] };
 	}
 }
 
-/** The ids of the films a topic already has. */
-export async function linkedIds(db: Db, topicId: string): Promise<Set<number>> {
+/** The ids a topic already has from one source. */
+export async function linkedIds(db: Db, topicId: string, source: SourceId): Promise<Set<string>> {
 	const rows = await db
 		.select({ sourceId: items.sourceId })
 		.from(items)
-		.where(and(eq(items.topicId, topicId), isNotNull(items.sourceId)));
-	return new Set(rows.map((row) => Number(row.sourceId)));
-}
-
-/** A film's own page, with what went wrong said for the person adding or linking it. */
-async function fetchFilm(db: Db, tmdbId: number): Promise<FilmDetails> {
-	let film: FilmDetails | null;
-	try {
-		film = await withTmdb(db, (t: Tmdb) => t.film(tmdbId));
-	} catch (error) {
-		if (!(error instanceof TmdbError)) throw error;
-		if (error.problem === 'not-found') throw new InputError('TMDB has no such film.');
-		throw new InputError(
-			`${SEARCH_PROBLEMS[error.problem]} You can add it by hand and link it later.`
-		);
-	}
-	if (!film) throw new InputError('TMDB isn’t set up, so add it by hand.');
-	return film;
+		.where(and(eq(items.topicId, topicId), eq(items.source, source)));
+	return new Set(rows.map((row) => row.sourceId!));
 }
 
 /**
- * What an item takes from its film. What TMDB has replaces what was there, and what a person had
- * typed is set aside. When TMDB withdraws a value, the typed one comes back, or the field is left
- * empty. A field the topic no longer shows is kept up to date all the same.
+ * What an item takes from its source. What the source has replaces what was there, and what a
+ * person had typed is set aside. When the source withdraws a value, the typed one comes back, or
+ * the field is left empty. A field the topic no longer shows is kept up to date all the same.
  */
-export function filmValues(
+export function sourceValues(
 	topic: Topic,
-	film: FilmDetails,
+	details: Details,
 	stored: Pick<Item, 'fields' | 'sourceFields' | 'typedFields'>,
 	now: Date
 ) {
 	const fields: FieldValues = { ...stored.fields };
 	const typed: FieldValues = { ...stored.typedFields };
 	const sourceFields: string[] = [];
-	for (const [key, value] of [
-		['year', film.year],
-		['director', film.director]
-	] as const) {
+	for (const [key, value] of Object.entries(details.values)) {
 		const type = topic.fields.find((f) => f.key === key)?.type;
 		const supplied = stored.sourceFields?.includes(key);
 		if (value !== null) {
@@ -103,118 +80,139 @@ export function filmValues(
 		fields,
 		sourceFields,
 		typedFields: Object.keys(typed).length ? typed : null,
-		posterPath: film.posterPath,
-		originalTitle: film.originalTitle,
+		posterPath: details.posterPath,
+		originalTitle: details.originalTitle,
 		refreshedAt: now
 	};
 }
 
-function assertTakesFilms(topic: Topic): void {
+function sourceOf(topic: Topic): SourceId {
 	assertOpen(topic);
-	if (topic.source !== 'tmdb') throw new InputError('This topic doesn’t take films from TMDB.');
+	if (!topic.source) throw new InputError('This topic has no source to add from.');
+	return topic.source;
 }
 
-/** Held until the transaction ends, so that one film becomes one item. */
-const lockFilm = (tx: Db, topicId: string, tmdbId: number) =>
-	tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`film:${topicId}:${tmdbId}`}))`);
+/** The topic's source again, once a lock is held: it may have been changed while we waited. */
+async function assertStillFrom(tx: Db, topicId: string, source: SourceId): Promise<Topic> {
+	const held = await getTopic(tx, topicId);
+	if (sourceOf(held) !== source) {
+		throw new InputError('This topic’s source has just changed. Try again.');
+	}
+	return held;
+}
 
-async function findLinked(db: Db, topicId: string, tmdbId: number): Promise<Item | undefined> {
-	if (!Number.isSafeInteger(tmdbId)) return undefined;
+/** Held until the transaction ends, so that one film or book becomes one item. */
+const lockSource = (tx: Db, topicId: string, source: SourceId, sourceId: string) =>
+	tx.execute(
+		sql`select pg_advisory_xact_lock(hashtext(${`source:${topicId}:${source}:${sourceId}`}))`
+	);
+
+async function findLinked(
+	db: Db,
+	topicId: string,
+	source: SourceId,
+	sourceId: string
+): Promise<Item | undefined> {
+	// Postgres refuses a NUL, and no id has one.
+	if (sourceId.includes('\u0000')) return undefined;
 	const [item] = await db
 		.select()
 		.from(items)
-		.where(
-			and(eq(items.topicId, topicId), eq(items.source, 'tmdb'), eq(items.sourceId, `${tmdbId}`))
-		);
+		.where(and(eq(items.topicId, topicId), eq(items.source, source), eq(items.sourceId, sourceId)));
 	return item;
 }
 
-export type AddFilm =
+export type AddFromSource =
 	| { kind: 'created' | 'existing'; item: Item }
-	/** Hand-typed items have this film's name: is it one of them? */
+	/** Hand-typed items have this name: is it one of them? */
 	| { kind: 'ask'; matches: Item[] };
 
-export async function addFromTmdb(
+export async function addFromSource(
 	db: Db,
 	userId: string,
 	topicId: string,
-	tmdbId: number,
+	id: string | number,
 	{ confirmedNew = false } = {}
-): Promise<AddFilm> {
+): Promise<AddFromSource> {
 	const topic = await getTopic(db, topicId);
-	assertTakesFilms(topic);
-	// Somebody's film is everybody's, and needs no request to TMDB.
-	const known = await findLinked(db, topic.id, tmdbId);
+	const source = sourceOf(topic);
+	// Somebody's film is everybody's, and needs no request to the source.
+	const known = await findLinked(db, topic.id, source, `${id}`);
 	if (known) return { kind: 'existing', item: known };
-	const film = await fetchFilm(db, tmdbId);
-	const key = nameKey(film.title);
+	const details = await SOURCES[source].get(db, `${id}`);
+	const key = nameKey(details.title);
 
 	return db.transaction(async (tx) => {
-		await lockFilm(tx, topic.id, film.tmdbId);
+		await lockSource(tx, topic.id, source, details.sourceId);
 		// The same lock as adding by hand, so both see each other's item.
 		await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`item:${topic.id}:${key}`}))`);
 		await assertStillOpen(tx, topic.id);
-		// Read again now that it is held: TMDB may have been turned off while we waited.
-		const held = await getTopic(tx, topic.id);
-		assertTakesFilms(held);
-		const linked = await findLinked(tx, topic.id, film.tmdbId);
+		const held = await assertStillFrom(tx, topic.id, source);
+		const linked = await findLinked(tx, topic.id, source, details.sourceId);
 		if (linked) return { kind: 'existing' as const, item: linked };
 		if (!confirmedNew) {
-			const matches = (await findExact(tx, topic.id, film.title)).filter((item) => !item.source);
+			const matches = (await findExact(tx, topic.id, details.title)).filter((item) => !item.source);
 			if (matches.length) return { kind: 'ask' as const, matches };
 		}
 		const [item] = await tx
 			.insert(items)
 			.values({
 				topicId: topic.id,
-				name: film.title,
+				name: details.title,
 				nameKey: key,
 				createdBy: userId,
-				source: 'tmdb',
-				sourceId: `${film.tmdbId}`,
-				...filmValues(held, film, { fields: {}, sourceFields: null, typedFields: null }, new Date())
+				source,
+				sourceId: details.sourceId,
+				...sourceValues(
+					held,
+					details,
+					{ fields: {}, sourceFields: null, typedFields: null },
+					new Date()
+				)
 			})
 			.returning();
 		return { kind: 'created' as const, item: item! };
 	});
 }
 
-function alreadyOn(other: Item): InputError {
-	return new InputError(`That film is already on “${other.name}”, so nothing was changed.`);
+function alreadyOn(source: SourceId, other: Item): InputError {
+	const { thing } = SOURCES[source];
+	return new InputError(`That ${thing} is already on “${other.name}”, so nothing was changed.`);
 }
 
-function assertUnlinked(item: Item, tmdbId: number): void {
-	if (item.source && item.sourceId !== `${tmdbId}`) {
-		throw new InputError('This is already linked to a film. Unlink it first.');
+function assertUnlinked(item: Item, source: SourceId, sourceId: string): void {
+	if (item.source && (item.source !== source || item.sourceId !== sourceId)) {
+		throw new InputError(
+			`This is already linked to a ${SOURCES[item.source].thing}. Unlink it first.`
+		);
 	}
 }
 
-/** Makes an item that is already there the film: its name, rankings and notes stay. */
-export async function linkItem(db: Db, itemId: string, tmdbId: number): Promise<Item> {
+/** Links an item that is already there: its name, rankings and notes stay. */
+export async function linkItem(db: Db, itemId: string, id: string | number): Promise<Item> {
 	const item = await getItem(db, itemId);
 	const topic = await getTopic(db, item.topicId);
-	assertTakesFilms(topic);
-	assertUnlinked(item, tmdbId);
-	const other = await findLinked(db, topic.id, tmdbId);
-	if (other && other.id !== item.id) throw alreadyOn(other);
-	const film = await fetchFilm(db, tmdbId);
+	const source = sourceOf(topic);
+	assertUnlinked(item, source, `${id}`);
+	const other = await findLinked(db, topic.id, source, `${id}`);
+	if (other && other.id !== item.id) throw alreadyOn(source, other);
+	const details = await SOURCES[source].get(db, `${id}`);
 
 	return db.transaction(async (tx) => {
-		await lockFilm(tx, topic.id, film.tmdbId);
+		await lockSource(tx, topic.id, source, details.sourceId);
 		await assertStillOpen(tx, topic.id);
-		const held = await getTopic(tx, topic.id);
-		assertTakesFilms(held);
-		const taken = await findLinked(tx, topic.id, film.tmdbId);
-		if (taken && taken.id !== item.id) throw alreadyOn(taken);
+		const held = await assertStillFrom(tx, topic.id, source);
+		const taken = await findLinked(tx, topic.id, source, details.sourceId);
+		if (taken && taken.id !== item.id) throw alreadyOn(source, taken);
 		const [stored] = await tx.select().from(items).where(eq(items.id, item.id)).for('update');
 		if (!stored) throw new NotFound('No such item.');
-		assertUnlinked(stored, film.tmdbId);
+		assertUnlinked(stored, source, details.sourceId);
 		const [linked] = await tx
 			.update(items)
 			.set({
-				source: 'tmdb',
-				sourceId: `${film.tmdbId}`,
-				...filmValues(held, film, stored, new Date())
+				source,
+				sourceId: details.sourceId,
+				...sourceValues(held, details, stored, new Date())
 			})
 			.where(eq(items.id, item.id))
 			.returning();
@@ -311,11 +309,11 @@ async function refreshOne(
 	const topic = await getTopic(db, item.topicId);
 	await db.transaction(async (tx) => {
 		const [stored] = await tx.select().from(items).where(eq(items.id, item.id)).for('update');
-		// It may have been unlinked, or linked to another film, while TMDB was answering.
-		if (stored?.sourceId !== item.sourceId) return;
+		// It may have been unlinked, or linked to something else, while TMDB was answering.
+		if (stored?.source !== 'tmdb' || stored.sourceId !== item.sourceId) return;
 		await tx
 			.update(items)
-			.set(filmValues(topic, film, stored, now))
+			.set(sourceValues(topic, filmDetails(film), stored, now))
 			.where(eq(items.id, item.id));
 	});
 }

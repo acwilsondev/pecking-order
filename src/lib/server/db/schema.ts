@@ -60,6 +60,9 @@ export const sessions = pgTable('sessions', {
 	createdAt: createdAt()
 });
 
+export const SOURCE_IDS = ['tmdb', 'openlibrary'] as const;
+export type SourceId = (typeof SOURCE_IDS)[number];
+
 export const topics = pgTable('topics', {
 	id: id(),
 	slug: text('slug').notNull().unique(),
@@ -70,7 +73,7 @@ export const topics = pgTable('topics', {
 	fields: jsonb('fields').$type<FieldDef[]>().notNull().default([]),
 	archived: boolean('archived').notNull().default(false),
 	/** Where new items can come from, besides typing them. */
-	source: text('source', { enum: ['tmdb'] }),
+	source: text('source', { enum: SOURCE_IDS }),
 	createdAt: createdAt()
 });
 
@@ -97,7 +100,7 @@ export const items = pgTable(
 			.references(() => users.id),
 		createdAt: createdAt(),
 		/** Set while the item is linked to a film or the like elsewhere. */
-		source: text('source', { enum: ['tmdb'] }),
+		source: text('source', { enum: SOURCE_IDS }),
 		sourceId: text('source_id'),
 		posterPath: text('poster_path'),
 		originalTitle: text('original_title'),

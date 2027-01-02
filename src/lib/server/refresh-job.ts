@@ -2,7 +2,7 @@
 import type { Sql } from 'postgres';
 import { getApiKey, withTmdb } from './connections.ts';
 import type { Db } from './db/index.ts';
-import { refreshFilms } from './films.ts';
+import { refreshFilms } from './sourced.ts';
 import { describeError } from './log.ts';
 import { TmdbError, type Tmdb } from './tmdb.ts';
 

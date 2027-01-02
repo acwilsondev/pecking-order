@@ -6,7 +6,7 @@
 	import Poster from '#lib/components/Poster.svelte';
 	import { fieldValue } from '#lib/format.ts';
 	import { createSearch } from '#lib/search.ts';
-	import type { SearchAnswer } from '#lib/server/films.ts';
+	import type { SearchAnswer } from '#lib/server/sourced.ts';
 	import type { Suggestion } from '#lib/server/suggest.ts';
 	import type { Film } from '#lib/server/tmdb.ts';
 	let { data, form } = $props();

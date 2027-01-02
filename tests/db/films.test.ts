@@ -5,7 +5,7 @@ import { removeApiKey, saveApiKey } from '#lib/server/connections.ts';
 import { closeDb, getDb } from '#lib/server/db/app.ts';
 import { items, rankings, topics, wants, type Topic, type User } from '#lib/server/db/schema.ts';
 import { InputError, NotFound } from '#lib/server/errors.ts';
-import { addFromTmdb, linkItem, refreshFilms, unlinkItem } from '#lib/server/films.ts';
+import { addFromSource, linkItem, refreshFilms, unlinkItem } from '#lib/server/sourced.ts';
 import { createTmdb } from '#lib/server/tmdb.ts';
 import { createItem, deleteItem, getItem, updateItem } from '#lib/server/items.ts';
 import { saveRanking } from '#lib/server/rankings.ts';
@@ -62,7 +62,7 @@ async function typed(name: string, fields = {}, topicId = movies.id) {
 }
 
 async function added(tmdbId: number, as = user) {
-	const result = await addFromTmdb(getDb(), as.id, movies.id, tmdbId);
+	const result = await addFromSource(getDb(), as.id, movies.id, tmdbId);
 	if (result.kind === 'ask') throw new Error('asked');
 	return result.item;
 }
@@ -105,21 +105,21 @@ describe('adding a film', () => {
 		await added(103);
 		const hand = await typed('sand planet');
 
-		const result = await addFromTmdb(getDb(), user.id, movies.id, 101);
+		const result = await addFromSource(getDb(), user.id, movies.id, 101);
 
 		expect(result).toMatchObject({ kind: 'ask', matches: [{ id: hand.id }] });
 		expect(await all()).toHaveLength(2);
-		const second = await addFromTmdb(getDb(), user.id, movies.id, 101, { confirmedNew: true });
+		const second = await addFromSource(getDb(), user.id, movies.id, 101, { confirmedNew: true });
 		expect(second.kind).toBe('created');
 		expect(await all()).toHaveLength(3);
 	});
 
 	it('says why it cannot: down, no key, no source, archived', async () => {
-		const add = (topicId = movies.id) => addFromTmdb(getDb(), user.id, topicId, 101);
+		const add = (topicId = movies.id) => addFromSource(getDb(), user.id, topicId, 101);
 		tmdb.mode = 'down';
 		await expect(add()).rejects.toThrow('by hand');
 		tmdb.mode = 'ok';
-		await expect(addFromTmdb(getDb(), user.id, movies.id, 999)).rejects.toThrow(InputError);
+		await expect(addFromSource(getDb(), user.id, movies.id, 999)).rejects.toThrow(InputError);
 		await expect(add((await starterTopic(getDb(), 'restaurants')).id)).rejects.toThrow(InputError);
 		await removeApiKey(getDb());
 		await expect(add()).rejects.toThrow(InputError);

@@ -11,7 +11,7 @@ import {
 	type Topic,
 	type User
 } from '#lib/server/db/schema.ts';
-import { addFromTmdb, refreshFilms } from '#lib/server/films.ts';
+import { addFromSource, refreshFilms } from '#lib/server/sourced.ts';
 import { REFRESH_LOCK, refreshDueFilms, startRefreshJob } from '#lib/server/refresh-job.ts';
 import { saveRanking } from '#lib/server/rankings.ts';
 import { saveTopic } from '#lib/server/topics.ts';
@@ -56,7 +56,7 @@ beforeEach(async () => {
 
 /** A film added from TMDB, ranked with a note, and last refreshed `days` ago. */
 async function aged(tmdbId: number, days: number): Promise<Item> {
-	const result = await addFromTmdb(db, user.id, movies.id, tmdbId, { confirmedNew: true });
+	const result = await addFromSource(db, user.id, movies.id, tmdbId, { confirmedNew: true });
 	if (result.kind !== 'created') throw new Error('not created');
 	const { id } = result.item;
 	await saveRanking(db, user.id, {

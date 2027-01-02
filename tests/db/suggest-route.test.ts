@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeDb, getDb } from '#lib/server/db/app.ts';
 import type { User } from '#lib/server/db/schema.ts';
-import { searches } from '#lib/server/films.ts';
+import { searches } from '#lib/server/sourced.ts';
 import { createItem } from '#lib/server/items.ts';
 import { handle } from '../../src/hooks.server';
 import { GET } from '../../src/routes/t/[slug]/suggest/+server';

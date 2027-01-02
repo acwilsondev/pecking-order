@@ -44,10 +44,11 @@
   - Author, cover and year can each be missing.
 
 ### Task 2: Source interface
-- [ ] Define the interface and move TMDB behind it: `films.ts` becomes `sourced.ts`; `filmValues` takes the source's field list; `SOURCE_FIELDS` is per source.
-- [ ] Filter `linkedIds` by source; compare source and id in `assertUnlinked`.
-- [ ] Refresh and clearing stay TMDB only, with a test that an old linked book is untouched.
-- [ ] All existing tests pass.
+- [x] Define the interface and move TMDB behind it: `films.ts` becomes `sourced.ts`; `filmValues` takes the source's field list; `SOURCE_FIELDS` is per source.
+- [x] Filter `linkedIds` by source; compare source and id in `assertUnlinked`.
+- [x] Refresh and clearing stay TMDB only, with a test that an old linked book is untouched.
+- [x] All existing tests pass.
+- The interface has `get`, `fields` and the noun so far. `search` joins it in Task 4 and image addresses in Task 5, with the code that uses them.
 
 ### Task 3: Open Library client
 - [x] `createOpenLibrary({ baseUrl, contact, fetch })` with `search` and `get`. Errors: busy, unavailable, not found. 5-second timeout. zod on everything received. At most 8 results.

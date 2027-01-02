@@ -2,7 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import { fullDate, TIME_ZONE_COOKIE, timeZoneOr } from '#lib/dates.ts';
 import { topicPath } from '#lib/paths.ts';
 import { getDb } from '#lib/server/db/app.ts';
-import { canSearch, linkItem, searches, searchFilms, unlinkItem } from '#lib/server/films.ts';
+import { canSearch, linkItem, searches, searchFilms, unlinkItem } from '#lib/server/sourced.ts';
 import { attempt, requireUser, text } from '#lib/server/http.ts';
 import { deleteItem, updateItem, usedByOthers } from '#lib/server/items.ts';
 import { itemOf, topicOr404 } from '#lib/server/pages.ts';

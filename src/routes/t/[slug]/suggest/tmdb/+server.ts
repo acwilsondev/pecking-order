@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { getDb } from '#lib/server/db/app.ts';
-import { canSearch, linkedIds, searches, searchFilms } from '#lib/server/films.ts';
+import { canSearch, linkedIds, searches, searchFilms } from '#lib/server/sourced.ts';
 import { topicOr404 } from '#lib/server/pages.ts';
 import type { RequestHandler } from './$types';
 
@@ -19,6 +19,6 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
 		);
 	}
 	const { results, problem } = await searchFilms(db, query);
-	const taken = await linkedIds(db, topic.id);
-	return json({ results: results.filter((film) => !taken.has(film.tmdbId)), problem });
+	const taken = await linkedIds(db, topic.id, 'tmdb');
+	return json({ results: results.filter((film) => !taken.has(`${film.tmdbId}`)), problem });
 };

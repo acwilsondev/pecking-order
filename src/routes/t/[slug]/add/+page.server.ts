@@ -3,7 +3,7 @@ import { subtitle } from '#lib/format.ts';
 import { topicPath } from '#lib/paths.ts';
 import { getDb } from '#lib/server/db/app.ts';
 import type { Item, Topic } from '#lib/server/db/schema.ts';
-import { addFromTmdb, canSearch, linkItem } from '#lib/server/films.ts';
+import { addFromSource, canSearch, linkItem } from '#lib/server/sourced.ts';
 import { attempt, requireUser, text } from '#lib/server/http.ts';
 import { createItem } from '#lib/server/items.ts';
 import { itemOf, topicOr404 } from '#lib/server/pages.ts';
@@ -62,7 +62,7 @@ export const actions: Actions = {
 					await linkItem(getDb(), item.id, Number(tmdbId));
 					return proceed(user.id, topic, item.id, intent);
 				}
-				const result = await addFromTmdb(getDb(), user.id, topic.id, Number(tmdbId), {
+				const result = await addFromSource(getDb(), user.id, topic.id, Number(tmdbId), {
 					confirmedNew: form.has('confirmedNew')
 				});
 				if (result.kind !== 'ask') return proceed(user.id, topic, result.item.id, intent);
