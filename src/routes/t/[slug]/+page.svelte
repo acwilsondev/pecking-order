@@ -27,7 +27,7 @@
 	);
 	const base = $derived(`/t/${data.topic.slug}`);
 	const open = $derived(!data.topic.archived);
-	const posters = $derived(data.topic.source === 'tmdb');
+	const posters = $derived(Boolean(data.topic.source));
 	const tabs = $derived([
 		['done', data.topic.doneLabel],
 		['want', data.topic.wantLabel],
@@ -153,7 +153,7 @@
 			{#each data.wanted as item (item.id)}
 				<li class="card" hidden={!shown.has(item.id)}>
 					<div class="wanted">
-						{#if posters}<Poster path={item.posterPath} />{/if}
+						{#if posters}<Poster path={item.posterPath} source={item.source} />{/if}
 						<div class="grow">
 							<a class="link name" href="{base}/item/{item.id}" data-testid="name">{item.name}</a>
 							<small class="muted">{subtitle(data.topic.fields, item.fields)}</small>
@@ -224,7 +224,11 @@
 							<tr>
 								<th scope="row">
 									<a class="link" href="{base}/item/{item.id}">
-										{#if posters}<Poster path={item.posterPath} width={32} />{/if}
+										{#if posters}<Poster
+												path={item.posterPath}
+												source={item.source}
+												width={32}
+											/>{/if}
 										{item.name}
 									</a>
 								</th>

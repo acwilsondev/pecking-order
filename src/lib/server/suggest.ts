@@ -4,7 +4,7 @@ import { subtitle } from '../format.ts';
 import { createGate } from './auth/gate.ts';
 import { createLimiter } from './auth/rate-limit.ts';
 import type { Db } from './db/index.ts';
-import { items } from './db/schema.ts';
+import { items, type Item } from './db/schema.ts';
 import { nameKey } from './items.ts';
 import { rankedList } from './rankings.ts';
 import { getTopic } from './topics.ts';
@@ -15,6 +15,7 @@ export type Suggestion = {
 	name: string;
 	subtitle: string;
 	posterPath: string | null;
+	source: Item['source'];
 	mine: { kind: 'ranked'; rank: number } | { kind: 'want' } | null;
 };
 
@@ -85,6 +86,7 @@ export async function suggestItems(
 			name: item.name,
 			subtitle: subtitle(topic.fields, item.fields),
 			posterPath: topic.source ? item.posterPath : null,
+			source: item.source,
 			mine: rank ? { kind: 'ranked', rank } : wants.has(item.id) ? { kind: 'want' } : null
 		};
 	});

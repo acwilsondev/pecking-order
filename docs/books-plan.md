@@ -35,34 +35,45 @@
 ---
 
 ### Task 1: Check Open Library's answers
-- [ ] Record real answers as fixtures: a title search, a lookup by `q=key:/works/<id>`, an ISBN, a book with no cover or author, a translated book.
-- [ ] Confirm that `fields=key,title,author_name,first_publish_year,cover_i,editions` with `lang=en` gives a usable English title, and that lookup by key returns one work. If either fails, update the spec before going on.
+- [x] Record real answers as fixtures in `tests/support/fixtures/openlibrary/`.
+- [x] Check English titles and lookup by key. Findings, which Task 3 follows:
+  - A lookup by `q=key:/works/<id>` with `lang=en` returns one work and its English edition. An unknown id returns no docs, not an error.
+  - A search returns the edition that matched the words, in any language. Use an edition's title only when its `language` has `eng`; otherwise the work's title.
+  - Edition titles can end in a series note, such as "(Dune Chronicles, Book 3)". Drop a trailing parenthesis from them.
+  - Some results have keys ending in `M`. They are editions with no work: leave them out.
+  - Author, cover and year can each be missing.
 
 ### Task 2: Source interface
-- [ ] Define the interface and move TMDB behind it: `films.ts` becomes `sourced.ts`; `filmValues` takes the source's field list; `SOURCE_FIELDS` is per source.
-- [ ] Filter `linkedIds` by source; compare source and id in `assertUnlinked`.
-- [ ] Refresh and clearing stay TMDB only, with a test that an old linked book is untouched.
-- [ ] All existing tests pass.
+- [x] Define the interface and move TMDB behind it: `films.ts` becomes `sourced.ts`; `filmValues` takes the source's field list; `SOURCE_FIELDS` is per source.
+- [x] Filter `linkedIds` by source; compare source and id in `assertUnlinked`.
+- [x] Refresh and clearing stay TMDB only, with a test that an old linked book is untouched.
+- [x] All existing tests pass.
+- The interface has `get`, `fields` and the noun so far. `search` joins it in Task 4 and image addresses in Task 5, with the code that uses them.
 
 ### Task 3: Open Library client
-- [ ] `createOpenLibrary({ baseUrl, contact, fetch })` with `search` and `get`. Errors: busy, unavailable, not found. 5-second timeout. zod on everything received. At most 8 results.
-- [ ] `User-Agent: PeckingOrder (<contact>)` when a contact is set.
-- [ ] One app-wide spacer: 1 request a second, 3 with a contact. A search still waiting when a newer one from the same person arrives is dropped. Waiting over 3 seconds answers "busy". 429 honours Retry-After.
-- [ ] 10-minute, size-capped cache of search answers.
-- [ ] Fake Open Library in `tests/support/`.
+- [x] `createOpenLibrary({ baseUrl, contact, fetch })` with `search` and `get`. Errors: busy, unavailable, not found. 5-second timeout. zod on everything received. At most 8 results.
+- [x] `User-Agent: PeckingOrder (<contact>)` when a contact is set.
+- [x] One app-wide spacer: 1 request a second, 3 with a contact. A search still waiting when a newer one from the same person arrives is dropped. Waiting over 3 seconds answers "busy". 429 honours Retry-After.
+- [x] 10-minute, size-capped cache of search answers.
+- [x] Fake Open Library in `tests/support/`.
 
 ### Task 4: Adding and linking
-- [ ] Migration for `connections`, tested on a database from current `main`.
-- [ ] `GET /t/[slug]/suggest/source?q=` replaces `suggest/tmdb`.
-- [ ] Add, link, unlink and "Is it this one?" work for both sources. A topic with items linked to another source can still link new ones.
+- [x] Migration for `connections`, tested on a database from current `main`.
+- [x] `GET /t/[slug]/suggest/source?q=` replaces `suggest/tmdb`.
+- [x] Add, link, unlink and "Is it this one?" work for both sources. A topic with items linked to another source can still link new ones.
 
 ### Task 5: Screens
-- [ ] Topic form: Source is None, TMDB or Open Library. Connections: Open Library card with topic buttons (with Undo) and the contact email.
-- [ ] Add box: "From Open Library", 3 characters, 600 ms pause. TMDB keeps 2 and 250 ms.
-- [ ] `Poster.svelte` takes the item's source. Covers: `https://covers.openlibrary.org/b/id/<id>-M.jpg?default=false`, `S` for small boxes.
-- [ ] "Find on Open Library" and Unlink on the item page. About page credits Open Library.
-- [ ] Browser tests: add a book and rank it; add by hand while Open Library is down; link an existing book.
+- [x] Topic form: Source is None, TMDB or Open Library. Connections: Open Library card with topic buttons (with Undo) and the contact email.
+- [x] Add box: "From Open Library", 3 characters, 600 ms pause. TMDB keeps 2 and 250 ms.
+- [x] `Poster.svelte` takes the item's source. Covers: `https://covers.openlibrary.org/b/id/<id>-M.jpg?default=false`, `S` for small boxes.
+- [x] "Find on Open Library" and Unlink on the item page. About page credits Open Library.
+- [x] Browser tests: add a book and rank it; add by hand while Open Library is down; link an existing book.
 
 ### Task 6: Docs and proof
-- [ ] README: turning books on, the contact email, what is sent to Open Library, that covers load from it.
-- [ ] All checks and tests. Screenshots of changed screens, light and dark, at 390px.
+- [x] README: turning books on, the contact email, what is sent to Open Library, that covers load from it.
+- [x] All checks and tests. Screenshots of changed screens, light and dark, at 390px.
+
+## Where the build differs
+
+- `search` and `ready` are on the source interface; image addresses and wording are in `src/lib/sources.ts`, which the browser can use.
+- `useTmdb` and `undoTmdb` remain as short forms of `useSource` and `undoSource`.

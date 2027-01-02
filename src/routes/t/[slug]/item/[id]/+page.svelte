@@ -6,8 +6,9 @@
 	import Rating from '#lib/components/Rating.svelte';
 	import TimeZone from '#lib/components/TimeZone.svelte';
 	import { fullDate } from '#lib/dates.ts';
-	import { fieldValue, fromTmdb, subtitle } from '#lib/format.ts';
-	import type { Film } from '#lib/server/tmdb.ts';
+	import { fieldValue, fromSource, subtitle } from '#lib/format.ts';
+	import type { SearchAnswer } from '#lib/server/sources.ts';
+	import { SOURCE_INFO } from '#lib/sources.ts';
 
 	let { data, form } = $props();
 
@@ -19,11 +20,13 @@
 	const base = $derived(`/t/${data.topic.slug}`);
 	const open = $derived(!data.topic.archived);
 	const fields = $derived(subtitle(data.topic.fields, data.item.fields));
-	const posters = $derived(data.topic.source === 'tmdb');
+	const posters = $derived(Boolean(data.topic.source));
+	const info = $derived(data.topic.source ? SOURCE_INFO[data.topic.source] : null);
+	const linkedInfo = $derived(data.item.source ? SOURCE_INFO[data.item.source] : null);
 	const linked = $derived(Boolean(data.item.source));
-	// What TMDB supplied is TMDB's; anything else stays editable.
+	// What the source supplied is the source's; anything else stays editable.
 	const supplied = $derived(data.item.sourceFields ?? []);
-	type Found = { query: string; found: Film[]; problem: string | null };
+	type Found = { query: string; found: SearchAnswer['results']; problem: string | null };
 	const search = $derived(form && 'found' in form ? (form as Found) : null);
 	// Keeps what was typed on screen instead of resetting the form after saving.
 	const keep = () =>
@@ -38,7 +41,7 @@
 
 <p><a class="link" href={base}>← {data.topic.name}</a></p>
 <div class="title">
-	{#if posters}<Poster path={data.item.posterPath} width={92} />{/if}
+	{#if posters}<Poster path={data.item.posterPath} source={data.item.source} width={92} />{/if}
 	<div class="grow">
 		<h1>{data.item.name}</h1>
 		{#if posters && data.item.originalTitle}
@@ -121,7 +124,7 @@
 				{#each data.topic.fields as field (field.key)}
 					<label>
 						{field.label}
-						<!-- Made again when TMDB takes the field or gives it back: typed in before, it would
+						<!-- Made again when the source takes the field or gives it back: typed in before, it would
 							     go on showing that over what is stored. -->
 						{#key supplied.includes(field.key)}
 							<input
@@ -135,17 +138,17 @@
 					</label>
 				{/each}
 				{#if supplied.length}
-					<p class="muted">{fromTmdb(supplied)}</p>
+					<p class="muted">{fromSource(supplied, linkedInfo?.name)}</p>
 				{/if}
 				<button>Save details</button>
 			</form>
 		</details>
 		{#if data.canFind}
 			<details open={Boolean(search)}>
-				<summary>Find on TMDB</summary>
+				<summary>Find on {info?.name}</summary>
 				<form method="post" action="?/find" class="stack" {@attach keep()}>
 					<label>
-						Search TMDB
+						Search {info?.name}
 						<input
 							name="query"
 							autocomplete="off"
@@ -160,21 +163,17 @@
 					{#if search.problem}
 						<p class="muted">{search.problem}</p>
 					{:else if !search.found.length}
-						<p class="muted" role="status">No films found.</p>
+						<p class="muted" role="status">No {info?.things} found.</p>
 					{/if}
 					<form method="post" action="?/link" {@attach enhance()}>
 						<ul class="plain found" data-testid="found">
-							{#each search.found as film (film.tmdbId)}
+							{#each search.found as result (result.sourceId)}
 								<li>
-									<button class="entry" name="tmdbId" value={film.tmdbId}>
-										<Poster path={film.posterPath} />
+									<button class="entry" name="sourceId" value={result.sourceId}>
+										<Poster path={result.posterPath} source={data.topic.source} />
 										<span class="grow">
-											<strong>{film.title}</strong>
-											<small>
-												{[film.year, film.originalTitle]
-													.filter((part) => part !== null)
-													.join(' · ')}
-											</small>
+											<strong>{result.title}</strong>
+											<small>{result.line}</small>
 										</span>
 									</button>
 								</li>
@@ -185,10 +184,10 @@
 			</details>
 		{:else if linked}
 			<details>
-				<summary>Unlink from TMDB</summary>
+				<summary>Unlink from {linkedInfo?.name}</summary>
 				<p class="muted">
-					The poster goes, and so do the release year and director that came from TMDB. Any you had
-					typed come back.
+					The {linkedInfo?.image} goes, and so do the {linkedInfo?.supplies} that came from
+					{linkedInfo?.name}. Any you had typed come back.
 				</p>
 				<form method="post" action="?/unlink" class="stack" {@attach enhance()}>
 					<button>Yes, unlink it</button>

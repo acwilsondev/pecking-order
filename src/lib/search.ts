@@ -6,7 +6,8 @@
 export function createSearch<T>(
 	request: (query: string, signal: AbortSignal) => Promise<T>,
 	show: (answer: T | null) => void,
-	delay = 250
+	delay = 250,
+	minLength = 2
 ): ((typed: string) => void) & { pending: () => boolean } {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let current = new AbortController();
@@ -19,7 +20,7 @@ export function createSearch<T>(
 		current = new AbortController();
 		const { signal } = current;
 		const query = typed.trim();
-		waiting = [...query].length >= 2;
+		waiting = [...query].length >= minLength;
 		if (!waiting) return show(null);
 		timer = setTimeout(async () => {
 			const answer = await request(query, signal).catch(() => null);

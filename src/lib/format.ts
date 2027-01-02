@@ -15,8 +15,12 @@ export function subtitle(defs: readonly FieldDef[], values: FieldValues): string
 
 export const formatScore = (score: number) => score.toFixed(1);
 
-/** Says which of a linked film's fields are TMDB's. */
-export function fromTmdb(keys: readonly string[]): string {
-	if (keys.length > 1) return 'Release year and director come from TMDB.';
-	return keys[0] === 'year' ? 'Release year comes from TMDB.' : 'Director comes from TMDB.';
+/** Says which of a linked item's fields came from its source. */
+export function fromSource(keys: readonly string[], source = 'TMDB'): string {
+	const labels: Record<string, string> = {
+		year: source === 'TMDB' ? 'release year' : 'first published year'
+	};
+	const named = keys.map((key) => labels[key] ?? key);
+	const text = `${named.join(' and ')} ${keys.length > 1 ? 'come' : 'comes'} from ${source}.`;
+	return text[0]!.toUpperCase() + text.slice(1);
 }

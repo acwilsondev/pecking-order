@@ -42,6 +42,7 @@
 	<select name="source">
 		<option value="" selected={!topic?.source}>None</option>
 		<option value="tmdb" selected={topic?.source === 'tmdb'} disabled={!tmdbAllowed}>TMDB</option>
+		<option value="openlibrary" selected={topic?.source === 'openlibrary'}>Open Library</option>
 	</select>
 </label>
 {#if !tmdbReady}
@@ -53,6 +54,9 @@
 		With TMDB, films can be picked from a search, and get Release year and Director.
 	</p>
 {/if}
+<p class="muted">
+	With Open Library, books can be picked from a search, and get Author and First published.
+</p>
 <p class="muted">Extra fields, such as city or year. A removed field goes when you save.</p>
 <!-- Made again from what is stored after a save, so a mark never moves to another field. -->
 {#key JSON.stringify(topic?.fields)}

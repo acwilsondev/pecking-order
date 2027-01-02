@@ -15,7 +15,7 @@ async function enableTmdb(db: Db) {
 
 /** Links through the app's service, pointed at this test's stand-in. */
 async function linkItem(db: Db, itemId: string, tmdbId: number) {
-	const films = await import('#lib/server/films.ts');
+	const films = await import('#lib/server/sourced.ts');
 	return films.linkItem(db, itemId, tmdbId);
 }
 

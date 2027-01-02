@@ -2,11 +2,12 @@
 	import { enhance } from '$app/forms';
 	import Message from '#lib/components/Message.svelte';
 	import type { TmdbUndo } from '#lib/server/topics.ts';
+	import { SOURCE_INFO } from '#lib/sources.ts';
 
 	let { data, form } = $props();
 
 	// Offered right after a topic is turned on, in case it was the wrong one.
-	type Undo = TmdbUndo & { topic: string; name: string };
+	type Undo = TmdbUndo & { source: 'tmdb' | 'openlibrary'; topic: string; name: string };
 	const undo = $derived(form && 'undo' in form ? (form.undo as Undo | null) : null);
 
 	const status = {
@@ -23,10 +24,11 @@
 <Message {form} />
 {#if undo}
 	<form method="post" action="?/undo" class="stack after" {@attach enhance()}>
+		<input type="hidden" name="source" value={undo.source} />
 		<input type="hidden" name="topic" value={undo.topic} />
 		<input type="hidden" name="added" value={JSON.stringify(undo.added)} />
 		<input type="hidden" name="had" value={JSON.stringify(undo.had)} />
-		<button>Undo: turn TMDB off for {undo.name}</button>
+		<button>Undo: turn {SOURCE_INFO[undo.source].name} off for {undo.name}</button>
 	</form>
 {:else if form && 'topics' in form}
 	<p><a class="link" href="/admin/topics">Go to Topics</a></p>
@@ -89,7 +91,34 @@
 	{/if}
 </section>
 
+<section class="card stack books">
+	<h2>Open Library</h2>
+	<p class="muted">Books, with no account or key. Turn it on for a topic of books.</p>
+	{#if data.bookOffers.length}
+		<form method="post" action="?/use" class="stack" {@attach enhance()}>
+			<input type="hidden" name="source" value="openlibrary" />
+			{#each data.bookOffers as topic (topic.id)}
+				<button name="topic" value={topic.id}>Use Open Library for {topic.name}</button>
+			{/each}
+		</form>
+	{/if}
+	<form method="post" action="?/contact" class="stack" {@attach enhance()}>
+		<label>
+			Contact email (optional)
+			<input name="contact" type="email" autocomplete="off" defaultValue={data.contact ?? ''} />
+		</label>
+		<p class="muted">
+			Sent to Open Library with each request. It then allows 3 searches a second instead of 1.
+		</p>
+		<button>Save email</button>
+	</form>
+</section>
+
 <style>
+	.books {
+		margin-top: 12px;
+	}
+
 	.after {
 		margin-bottom: 12px;
 	}

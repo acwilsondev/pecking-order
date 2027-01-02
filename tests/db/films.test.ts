@@ -5,14 +5,14 @@ import { removeApiKey, saveApiKey } from '#lib/server/connections.ts';
 import { closeDb, getDb } from '#lib/server/db/app.ts';
 import { items, rankings, topics, wants, type Topic, type User } from '#lib/server/db/schema.ts';
 import { InputError, NotFound } from '#lib/server/errors.ts';
-import { addFromTmdb, linkItem, refreshFilms, unlinkItem } from '#lib/server/films.ts';
+import { addFromSource, linkItem, refreshFilms, unlinkItem } from '#lib/server/sourced.ts';
 import { createTmdb } from '#lib/server/tmdb.ts';
 import { createItem, deleteItem, getItem, updateItem } from '#lib/server/items.ts';
 import { saveRanking } from '#lib/server/rankings.ts';
 import { saveTopic } from '#lib/server/topics.ts';
 import { addWant } from '#lib/server/wants.ts';
 import * as addPage from '../../src/routes/t/[slug]/add/+page.server';
-import { GET } from '../../src/routes/t/[slug]/suggest/tmdb/+server';
+import { GET } from '../../src/routes/t/[slug]/suggest/source/+server';
 import { fakeEvent, outcome } from '../support/event';
 import { makeUser, starterTopic } from '../support/factories';
 import { testDb } from '../support/pg';
@@ -62,7 +62,7 @@ async function typed(name: string, fields = {}, topicId = movies.id) {
 }
 
 async function added(tmdbId: number, as = user) {
-	const result = await addFromTmdb(getDb(), as.id, movies.id, tmdbId);
+	const result = await addFromSource(getDb(), as.id, movies.id, tmdbId);
 	if (result.kind === 'ask') throw new Error('asked');
 	return result.item;
 }
@@ -105,21 +105,21 @@ describe('adding a film', () => {
 		await added(103);
 		const hand = await typed('sand planet');
 
-		const result = await addFromTmdb(getDb(), user.id, movies.id, 101);
+		const result = await addFromSource(getDb(), user.id, movies.id, 101);
 
 		expect(result).toMatchObject({ kind: 'ask', matches: [{ id: hand.id }] });
 		expect(await all()).toHaveLength(2);
-		const second = await addFromTmdb(getDb(), user.id, movies.id, 101, { confirmedNew: true });
+		const second = await addFromSource(getDb(), user.id, movies.id, 101, { confirmedNew: true });
 		expect(second.kind).toBe('created');
 		expect(await all()).toHaveLength(3);
 	});
 
 	it('says why it cannot: down, no key, no source, archived', async () => {
-		const add = (topicId = movies.id) => addFromTmdb(getDb(), user.id, topicId, 101);
+		const add = (topicId = movies.id) => addFromSource(getDb(), user.id, topicId, 101);
 		tmdb.mode = 'down';
 		await expect(add()).rejects.toThrow('by hand');
 		tmdb.mode = 'ok';
-		await expect(addFromTmdb(getDb(), user.id, movies.id, 999)).rejects.toThrow(InputError);
+		await expect(addFromSource(getDb(), user.id, movies.id, 999)).rejects.toThrow(InputError);
 		await expect(add((await starterTopic(getDb(), 'restaurants')).id)).rejects.toThrow(InputError);
 		await removeApiKey(getDb());
 		await expect(add()).rejects.toThrow(InputError);
@@ -381,9 +381,9 @@ describe('what was typed, once TMDB’s value has taken its place', () => {
 	});
 });
 
-describe('GET /t/[slug]/suggest/tmdb', () => {
+describe('GET /t/[slug]/suggest/source', () => {
 	async function search(q: string, as: User | null = user, slug = 'movies') {
-		const event = fakeEvent(`/t/${slug}/suggest/tmdb?q=${encodeURIComponent(q)}`, { user: as });
+		const event = fakeEvent(`/t/${slug}/suggest/source?q=${encodeURIComponent(q)}`, { user: as });
 		const result = await outcome(() =>
 			(GET as (input: unknown) => Response)({ ...event, params: { slug } })
 		);
@@ -403,7 +403,7 @@ describe('GET /t/[slug]/suggest/tmdb', () => {
 		await added(101);
 		const { body } = await search('sand', await makeUser(getDb()));
 		expect(body.problem).toBeNull();
-		expect(body.results.map((r: { tmdbId: number }) => r.tmdbId)).toEqual([102, 103]);
+		expect(body.results.map((r: { sourceId: string }) => r.sourceId)).toEqual(['102', '103']);
 	});
 
 	it('says so quietly when TMDB cannot answer', async () => {
@@ -447,7 +447,7 @@ describe('the add form with a film picked', () => {
 
 	it('adds it from the id alone, whatever else is sent', async () => {
 		const result = await submit({
-			tmdbId: '101',
+			sourceId: '101',
 			name: 'Forged',
 			'field.year': '1',
 			intent: 'rank'
@@ -460,10 +460,10 @@ describe('the add form with a film picked', () => {
 
 	it('asks, then links the one that was meant', async () => {
 		const hand = await typed('Sand Planet');
-		const asked = await submit({ tmdbId: '101', name: 'sand', intent: 'want' });
-		expect(asked.data).toMatchObject({ tmdbId: '101', matches: [{ id: hand.id }] });
+		const asked = await submit({ sourceId: '101', name: 'sand', intent: 'want' });
+		expect(asked.data).toMatchObject({ sourceId: '101', matches: [{ id: hand.id }] });
 
-		const result = await submit({ tmdbId: '101', linkTo: hand.id, intent: 'want' });
+		const result = await submit({ sourceId: '101', linkTo: hand.id, intent: 'want' });
 
 		expect(result).toMatchObject({ status: 303, location: '/t/movies?tab=want' });
 		expect(await all()).toMatchObject([{ id: hand.id, sourceId: '101' }]);
@@ -472,7 +472,7 @@ describe('the add form with a film picked', () => {
 
 	it('keeps the form when TMDB cannot be reached', async () => {
 		tmdb.mode = 'down';
-		const result = await submit({ tmdbId: '101', name: 'sand', intent: 'rank' });
+		const result = await submit({ sourceId: '101', name: 'sand', intent: 'rank' });
 		expect(result.status).toBe(400);
 		expect(result.data).toMatchObject({ name: 'sand', message: expect.stringContaining('hand') });
 	});

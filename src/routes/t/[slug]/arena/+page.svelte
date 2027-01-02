@@ -237,7 +237,11 @@
 		<div class="versus">
 			{#each sides as [side, item] (side)}
 				<button data-testid={side} disabled={waiting} onclick={() => reply(side)}>
-					{#if data.topic.posters}<Poster path={item.posterPath} width={92} />{/if}
+					{#if data.topic.posters}<Poster
+							path={item.posterPath}
+							source={item.source}
+							width={92}
+						/>{/if}
 					<strong>{item.name}</strong>
 					<small>{item.subtitle}</small>
 					<small>#{item.rank}</small>

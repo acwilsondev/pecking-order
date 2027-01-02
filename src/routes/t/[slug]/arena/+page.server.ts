@@ -15,7 +15,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	const list = await arenaList(getDb(), user.id, topic);
 	if (topic.archived || !hasPairs(list)) redirect(303, topicPath(topic.slug));
 	return {
-		topic: { slug: topic.slug, name: topic.name, posters: topic.source === 'tmdb' },
+		topic: { slug: topic.slug, name: topic.name, posters: Boolean(topic.source) },
 		list
 	};
 };

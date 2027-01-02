@@ -1,0 +1,32 @@
+{
+	"numFound": 6298,
+	"start": 0,
+	"numFoundExact": true,
+	"num_found": 6298,
+	"documentation_url": "https://openlibrary.org/dev/docs/api/search",
+	"q": "title:pamphlet NOT cover_i:* NOT author_name:*",
+	"offset": null,
+	"docs": [
+		{
+			"key": "/works/OL21677391M",
+			"title": "[Pamphlets on the archaeology of Shropshire].",
+			"editions": {
+				"numFound": 1,
+				"start": 0,
+				"numFoundExact": true,
+				"docs": [{ "title": "[Pamphlets on the archaeology of Shropshire].", "language": ["eng"] }]
+			}
+		},
+		{
+			"first_publish_year": 1769,
+			"key": "/works/OL19644261M",
+			"title": "Pamphlets: politics",
+			"editions": {
+				"numFound": 1,
+				"start": 0,
+				"numFoundExact": true,
+				"docs": [{ "title": "Pamphlets: politics", "language": ["eng"] }]
+			}
+		}
+	]
+}

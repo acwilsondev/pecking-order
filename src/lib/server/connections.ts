@@ -16,7 +16,7 @@ const isTmdb = eq(connections.provider, TMDB);
 export async function getConnection(db: Db): Promise<Connection | null> {
 	const [row] = await db.select().from(connections).where(isTmdb);
 	return row
-		? { status: row.status, lastFour: row.apiKey.slice(-4), checkedAt: row.checkedAt }
+		? { status: row.status, lastFour: row.apiKey!.slice(-4), checkedAt: row.checkedAt }
 		: null;
 }
 
@@ -87,4 +87,34 @@ export async function withTmdb<T>(
 
 export async function removeApiKey(db: Db): Promise<void> {
 	await db.delete(connections).where(isTmdb);
+}
+
+const OPEN_LIBRARY = 'openlibrary';
+const isOpenLibrary = eq(connections.provider, OPEN_LIBRARY);
+
+/** The email sent with requests to Open Library, if an admin gave one. */
+export async function getContact(db: Db): Promise<string | null> {
+	const [row] = await db
+		.select({ contact: connections.contact })
+		.from(connections)
+		.where(isOpenLibrary);
+	return row?.contact ?? null;
+}
+
+/** Blank takes it away. */
+export async function saveContact(db: Db, typed: string): Promise<void> {
+	const contact = typed.trim();
+	if (!contact) {
+		await db.delete(connections).where(isOpenLibrary);
+		return;
+	}
+	// It goes into a request header, so plain characters only.
+	if (contact.length > 100 || !/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(contact)) {
+		throw new InputError('That doesn’t look like an email address.');
+	}
+	const values = { contact, status: 'ok' as const, updatedAt: new Date() };
+	await db
+		.insert(connections)
+		.values({ provider: OPEN_LIBRARY, ...values })
+		.onConflictDoUpdate({ target: connections.provider, set: values });
 }

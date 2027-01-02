@@ -1,9 +1,13 @@
 <script lang="ts">
-	// A film's poster from TMDB's image server, in a box that keeps its size with or without it.
-	let { path, width = 40 }: { path: string | null; width?: number } = $props();
+	// A poster or cover from the source's image server, in a box that keeps its size without one.
+	import { imageUrl } from '#lib/sources.ts';
+	import type { SourceId } from '#lib/server/db/schema.ts';
 
-	// The smallest size TMDB serves that is still sharp on a dense screen.
-	const size = $derived(width <= 46 ? 'w92' : width <= 92 ? 'w185' : 'w342');
+	let {
+		path,
+		source,
+		width = 40
+	}: { path: string | null; source: SourceId | null; width?: number } = $props();
 
 	/** A broken picture would show over the placeholder, so it is hidden. */
 	function hideIfBroken(image: HTMLImageElement) {
@@ -19,7 +23,7 @@
 	{#if path}
 		{#key path}
 			<img
-				src="https://image.tmdb.org/t/p/{size}{path}"
+				src={imageUrl(source ?? 'tmdb', path, width)}
 				alt=""
 				{width}
 				height={width * 1.5}

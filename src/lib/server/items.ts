@@ -9,7 +9,8 @@ import {
 	type Item,
 	type User
 } from './db/schema.ts';
-import { fieldValue as storedValue, fromTmdb } from '../format.ts';
+import { fieldValue as storedValue, fromSource } from '../format.ts';
+import { SOURCE_INFO } from '../sources.ts';
 import { Forbidden, InputError, NotFound } from './errors.ts';
 import { cleanText, isId } from './input.ts';
 import { lockTopic, renumber } from './lists.ts';
@@ -124,14 +125,18 @@ export async function updateItem(
 	});
 }
 
-/** What TMDB supplied can't be edited: a refresh would overwrite it. */
+/** What the source supplied can't be edited: a refresh would overwrite it. */
 function assertSourceFieldsKept(input: RawFields, stored: Item): void {
 	const supplied = stored.sourceFields ?? [];
 	for (const key of supplied) {
 		const typed = Object.hasOwn(input, key) ? input[key] : undefined;
 		if (typed === undefined) continue;
 		if (String(typed).trim() !== String(storedValue(stored.fields, key) ?? '')) {
-			throw new InputError(`${fromTmdb(supplied)} Unlink the film to change it.`);
+			const source = stored.source ?? 'tmdb';
+			const thing = source === 'tmdb' ? 'film' : 'book';
+			throw new InputError(
+				`${fromSource(supplied, SOURCE_INFO[source].name)} Unlink the ${thing} to change it.`
+			);
 		}
 	}
 }

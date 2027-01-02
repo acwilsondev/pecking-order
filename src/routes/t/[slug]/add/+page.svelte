@@ -6,16 +6,17 @@
 	import Poster from '#lib/components/Poster.svelte';
 	import { fieldValue } from '#lib/format.ts';
 	import { createSearch } from '#lib/search.ts';
-	import type { SearchAnswer } from '#lib/server/films.ts';
+	import type { SearchAnswer } from '#lib/server/sources.ts';
 	import type { Suggestion } from '#lib/server/suggest.ts';
-	import type { Film } from '#lib/server/tmdb.ts';
+	import { SOURCE_INFO } from '#lib/sources.ts';
 	let { data, form } = $props();
 
 	const matches = $derived(form?.matches ?? null);
 	const typed = $derived(form && 'fields' in form ? form : null);
 
 	const base = $derived(`/t/${data.topic.slug}`);
-	const posters = $derived(data.topic.source === 'tmdb');
+	const posters = $derived(Boolean(data.topic.source));
+	const info = $derived(data.topic.source ? SOURCE_INFO[data.topic.source] : null);
 	// A topic with a source keeps its extra fields out of the way until something is added by hand.
 	const sourced = $derived(Boolean(data.topic.source));
 	// Anything typed in them, or a save that was refused, means that is what is going on.
@@ -27,17 +28,18 @@
 	let name = $derived(typed?.name ?? page.url.searchParams.get('name') ?? '');
 	// Something picked from the suggestions that still needs "rank it" or "save for later".
 	let chosen = $state<{
-		/** An item that is already here, or else a film from TMDB. */
+		/** An item that is already here, or else one from the topic’s source. */
 		id?: string;
-		tmdbId?: number;
+		sourceId?: string;
 		name: string;
 		subtitle: string;
 		posterPath: string | null;
+		source: Suggestion['source'];
 	} | null>(null);
 	// Null while there is nothing to suggest: too short, not answered yet, or put away.
 	let own = $state<{ results: Suggestion[]; problem?: string } | null>(null);
-	// TMDB answers on its own time, so that it never holds up what is already here.
-	let films = $state<SearchAnswer | null>(null);
+	// The source answers on its own time, so that it never holds up what is already here.
+	let found = $state<SearchAnswer | null>(null);
 	let addForm: HTMLFormElement | undefined = $state();
 
 	async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
@@ -52,28 +54,29 @@
 		(answer) => (own = answer)
 	);
 
-	const searchFilms = createSearch<SearchAnswer>(
-		(query, signal) => fetchJson(`${base}/suggest/tmdb?q=${encodeURIComponent(query)}`, signal),
-		(answer) => (films = answer)
+	const searchSource = $derived(
+		createSearch<SearchAnswer>(
+			(query, signal) => fetchJson(`${base}/suggest/source?q=${encodeURIComponent(query)}`, signal),
+			(answer) => (found = answer),
+			info?.pauseMs,
+			info?.minLength
+		)
 	);
 
 	function search(text: string) {
 		searchOwn(text);
-		if (data.tmdb) searchFilms(text);
+		if (data.searchable) searchSource(text);
 	}
 
-	const showing = $derived(own !== null || Boolean(films?.results.length || films?.problem));
-	const count = $derived((own?.results.length ?? 0) + (films?.results.length ?? 0));
+	const showing = $derived(own !== null || Boolean(found?.results.length || found?.problem));
+	const count = $derived((own?.results.length ?? 0) + (found?.results.length ?? 0));
 	// Both limits say the same thing; once is enough.
-	const problems = $derived([...new Set([own?.problem, films?.problem].filter(Boolean))]);
+	const problems = $derived([...new Set([own?.problem, found?.problem].filter(Boolean))]);
 	const announcement = $derived.by(() => {
 		if (!showing) return '';
 		const found = count === 1 ? '1 suggestion.' : `${count} suggestions.`;
 		return [found, ...problems].join(' ');
 	});
-
-	const filmLine = (film: Film) =>
-		[film.year, film.originalTitle].filter((part) => part !== null).join(' · ');
 
 	async function choose(pick: NonNullable<typeof chosen>) {
 		chosen = pick;
@@ -123,8 +126,8 @@
 	<form method="post" class="stack" {@attach once()}>
 		<input type="hidden" name="name" value={typed.name} />
 		<input type="hidden" name="intent" value={typed.intent} />
-		{#if typed.tmdbId}
-			<input type="hidden" name="tmdbId" value={typed.tmdbId} />
+		{#if typed.sourceId}
+			<input type="hidden" name="sourceId" value={typed.sourceId} />
 		{/if}
 		{#each data.topic.fields as field (field.key)}
 			<input type="hidden" name="field.{field.key}" value={fieldValue(typed.fields, field.key)} />
@@ -132,12 +135,12 @@
 		{#each matches as match (match.id)}
 			<button
 				class="entry"
-				name={typed.tmdbId ? 'linkTo' : 'itemId'}
+				name={typed.sourceId ? 'linkTo' : 'itemId'}
 				value={match.id}
 				aria-label="Yes, {match.name}"
 				disabled={sending}
 			>
-				{#if posters}<Poster path={match.posterPath} />{/if}
+				{#if posters}<Poster path={match.posterPath} source={match.source} />{/if}
 				<span class="grow">
 					<strong>{match.name}</strong>
 					<small>{match.subtitle}</small>
@@ -155,14 +158,14 @@
 	<Message {form} />
 	<form method="post" class="stack" bind:this={addForm} {@attach once()}>
 		{#if chosen}
-			{#if chosen.tmdbId}
-				<input type="hidden" name="tmdbId" value={chosen.tmdbId} />
+			{#if chosen.sourceId}
+				<input type="hidden" name="sourceId" value={chosen.sourceId} />
 			{:else}
 				<input type="hidden" name="itemId" value={chosen.id} />
 			{/if}
 			<input type="hidden" name="name" value={name} />
 			<div class="card picked" data-testid="chosen">
-				{#if posters}<Poster path={chosen.posterPath} width={60} />{/if}
+				{#if posters}<Poster path={chosen.posterPath} source={chosen.source} width={60} />{/if}
 				<span class="grow">
 					<strong>{chosen.name}</strong>
 					<small class="muted">{chosen.subtitle}</small>
@@ -182,7 +185,7 @@
 						if (event.key === 'Escape') search('');
 						// With something to pick on screen, or on its way, Enter (Go on a phone) must
 						// not add what is half typed. It does what "Add … by hand" does.
-						const suggesting = count > 0 || searchOwn.pending() || searchFilms.pending();
+						const suggesting = count > 0 || searchOwn.pending() || searchSource.pending();
 						if (event.key === 'Enter' && suggesting && !event.isComposing) {
 							event.preventDefault();
 							void byHand();
@@ -200,7 +203,7 @@
 								<li>
 									{#if item.mine?.kind === 'ranked'}
 										<a class="entry" href="{base}/item/{item.id}">
-											{#if posters}<Poster path={item.posterPath} />{/if}
+											{#if posters}<Poster path={item.posterPath} source={item.source} />{/if}
 											<span class="grow">
 												<strong>{item.name}</strong>
 												<small>{item.subtitle}</small>
@@ -209,7 +212,7 @@
 										</a>
 									{:else}
 										<button type="button" class="entry" onclick={() => choose(item)}>
-											{#if posters}<Poster path={item.posterPath} />{/if}
+											{#if posters}<Poster path={item.posterPath} source={item.source} />{/if}
 											<span class="grow">
 												<strong>{item.name}</strong>
 												<small>{item.subtitle}</small>
@@ -221,26 +224,27 @@
 							{/each}
 						</ul>
 					{/if}
-					{#if films?.results.length}
-						<h2>From TMDB</h2>
+					{#if found?.results.length && data.topic.source}
+						<h2>From {info?.name}</h2>
 						<ul class="plain">
-							{#each films.results as film (film.tmdbId)}
+							{#each found.results as result (result.sourceId)}
 								<li>
 									<button
 										type="button"
 										class="entry"
 										onclick={() =>
 											choose({
-												tmdbId: film.tmdbId,
-												name: film.title,
-												subtitle: filmLine(film),
-												posterPath: film.posterPath
+												sourceId: result.sourceId,
+												name: result.title,
+												subtitle: result.line,
+												posterPath: result.posterPath,
+												source: data.topic.source
 											})}
 									>
-										<Poster path={film.posterPath} />
+										<Poster path={result.posterPath} source={data.topic.source} />
 										<span class="grow">
-											<strong>{film.title}</strong>
-											<small>{filmLine(film)}</small>
+											<strong>{result.title}</strong>
+											<small>{result.line}</small>
 										</span>
 									</button>
 								</li>

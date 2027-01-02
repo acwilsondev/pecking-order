@@ -39,7 +39,7 @@
 		ago,
 		yours
 	}: {
-		item: Pick<Item, 'id' | 'name' | 'fields' | 'posterPath'>;
+		item: Pick<Item, 'id' | 'name' | 'fields' | 'posterPath' | 'source'>;
 		fields: FieldDef[];
 		/** The topic's. */
 		slug: string;
@@ -102,7 +102,7 @@
 
 {#snippet inside()}
 	{#if rank}<span class="position" data-testid="rank">{rank}</span>{/if}
-	{#if posters}<Poster path={item.posterPath} />{/if}
+	{#if posters}<Poster path={item.posterPath} source={item.source} />{/if}
 	<span class="grow">
 		{#if yours}
 			<!-- Its area is stretched over the card, so a tap anywhere else opens the item. -->

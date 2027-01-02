@@ -1,0 +1,37 @@
+{
+	"numFound": 100,
+	"start": 0,
+	"numFoundExact": true,
+	"num_found": 100,
+	"documentation_url": "https://openlibrary.org/dev/docs/api/search",
+	"q": "one hundred years of solitude",
+	"offset": null,
+	"docs": [
+		{
+			"author_name": ["Gabriel García Márquez"],
+			"cover_i": 12627383,
+			"first_publish_year": 1967,
+			"key": "/works/OL274505W",
+			"title": "Cien años de soledad",
+			"editions": {
+				"numFound": 210,
+				"start": 0,
+				"numFoundExact": true,
+				"docs": [{ "title": "One Hundred Years of Solitude", "language": ["eng"] }]
+			}
+		},
+		{
+			"author_name": ["Regina Janes"],
+			"cover_i": 6807555,
+			"first_publish_year": 1991,
+			"key": "/works/OL15844388W",
+			"title": "One hundred years of solitude",
+			"editions": {
+				"numFound": 2,
+				"start": 0,
+				"numFoundExact": true,
+				"docs": [{ "title": "One hundred years of solitude", "language": ["eng"] }]
+			}
+		}
+	]
+}

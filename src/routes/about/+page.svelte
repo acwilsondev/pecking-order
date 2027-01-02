@@ -12,6 +12,13 @@
 </p>
 <p><a class="link" href="https://www.themoviedb.org" rel="noreferrer">themoviedb.org</a></p>
 
+<h2>Book data</h2>
+<p>
+	Book details and covers come from
+	<a class="link" href="https://openlibrary.org" rel="noreferrer">Open Library</a>, a project of the
+	Internet Archive.
+</p>
+
 <style>
 	img {
 		display: block;

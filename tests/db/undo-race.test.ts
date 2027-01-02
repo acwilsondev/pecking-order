@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Db } from '#lib/server/db/index.ts';
 import { connections, items, type User } from '#lib/server/db/schema.ts';
 import { InputError } from '#lib/server/errors.ts';
-import { addFromTmdb, linkItem } from '#lib/server/films.ts';
+import { addFromSource, linkItem } from '#lib/server/sourced.ts';
 import { createItem, updateItem } from '#lib/server/items.ts';
 import { saveTopic, undoTmdb, useTmdb } from '#lib/server/topics.ts';
 import { makeUser } from '../support/factories';
@@ -109,7 +109,7 @@ describe('a write that runs into the Connections undo', () => {
 	it('does not add one', async () => {
 		const { topic, during, stored } = await setup();
 
-		const result = await during(() => addFromTmdb(db, user.id, topic.id, 102));
+		const result = await during(() => addFromSource(db, user.id, topic.id, 102));
 
 		expect(result).toMatchObject({ status: 'rejected', reason: expect.any(InputError) });
 		expect(await stored()).toHaveLength(1);

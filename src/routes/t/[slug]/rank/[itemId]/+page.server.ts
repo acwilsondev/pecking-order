@@ -20,7 +20,8 @@ const card = (topic: Topic, item: Item) => ({
 	id: item.id,
 	name: item.name,
 	subtitle: subtitle(topic.fields, item.fields),
-	posterPath: item.posterPath
+	posterPath: item.posterPath,
+	source: item.source
 });
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
@@ -34,7 +35,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		)
 	);
 	return {
-		topic: { slug: topic.slug, name: topic.name, posters: topic.source === 'tmdb' },
+		topic: { slug: topic.slug, name: topic.name, posters: Boolean(topic.source) },
 		item: card(topic, item),
 		// The list it was rated from, if a card sent them here.
 		back: insidePath(url.searchParams.get('from')),

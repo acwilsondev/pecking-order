@@ -133,6 +133,7 @@ describe('the arena list', () => {
 				name: 'C',
 				subtitle: '',
 				posterPath: null,
+				source: null,
 				rank: 3,
 				rankedAt: Date.parse('2020-01-02T03:04:05.123Z')
 			}

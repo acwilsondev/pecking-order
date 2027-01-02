@@ -6,7 +6,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { subtitle } from '../format.ts';
 import { BUCKETS, type Bucket } from '../ranking/engine.ts';
 import type { Db } from './db/index.ts';
-import { items, matchups, rankings, type ArenaRecord, type Topic } from './db/schema.ts';
+import { items, matchups, rankings, type ArenaRecord, type Item, type Topic } from './db/schema.ts';
 import { InputError } from './errors.ts';
 import { isId } from './input.ts';
 import { lockList } from './lists.ts';
@@ -18,6 +18,7 @@ export type ArenaItem = {
 	name: string;
 	subtitle: string;
 	posterPath: string | null;
+	source: Item['source'];
 	/** 1 is the favourite across all groups. */
 	rank: number;
 	rankedAt: number;
@@ -39,6 +40,7 @@ export async function arenaList(db: Db, userId: string, topic: Topic): Promise<A
 			name: item.name,
 			subtitle: subtitle(topic.fields, item.fields),
 			posterPath: item.posterPath,
+			source: item.source,
 			rank,
 			rankedAt: rankedAt.getTime()
 		});
