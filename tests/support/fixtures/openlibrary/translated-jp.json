@@ -1,0 +1,50 @@
+{
+	"numFound": 4,
+	"start": 0,
+	"numFoundExact": true,
+	"num_found": 4,
+	"documentation_url": "https://openlibrary.org/dev/docs/api/search",
+	"q": "ノルウェイの森",
+	"offset": null,
+	"docs": [
+		{
+			"author_name": ["村上春樹"],
+			"cover_i": 2237620,
+			"first_publish_year": 1987,
+			"key": "/works/OL2625457W",
+			"title": "ノルウェイの森 (Noruwei no Mori)",
+			"editions": {
+				"numFound": 57,
+				"start": 0,
+				"numFoundExact": true,
+				"docs": [{ "title": "ノルウェイの森", "language": ["jpn"] }]
+			}
+		},
+		{
+			"author_name": ["村上春樹"],
+			"cover_i": 11525458,
+			"first_publish_year": 1995,
+			"key": "/works/OL24771723W",
+			"title": "ノルウェイの森 (下)",
+			"editions": {
+				"numFound": 1,
+				"start": 0,
+				"numFoundExact": true,
+				"docs": [{ "title": "ノルウェイの森 (下)", "language": ["jpn"] }]
+			}
+		},
+		{
+			"author_name": ["村上春樹"],
+			"cover_i": 13060297,
+			"first_publish_year": 1990,
+			"key": "/works/OL24773041W",
+			"title": "ノルウェイの森 [1/2]",
+			"editions": {
+				"numFound": 1,
+				"start": 0,
+				"numFoundExact": true,
+				"docs": [{ "title": "Norwegian Wood", "language": ["eng"] }]
+			}
+		}
+	]
+}

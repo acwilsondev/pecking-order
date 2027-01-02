@@ -35,8 +35,13 @@
 ---
 
 ### Task 1: Check Open Library's answers
-- [ ] Record real answers as fixtures: a title search, a lookup by `q=key:/works/<id>`, an ISBN, a book with no cover or author, a translated book.
-- [ ] Confirm that `fields=key,title,author_name,first_publish_year,cover_i,editions` with `lang=en` gives a usable English title, and that lookup by key returns one work. If either fails, update the spec before going on.
+- [x] Record real answers as fixtures in `tests/support/fixtures/openlibrary/`.
+- [x] Check English titles and lookup by key. Findings, which Task 3 follows:
+  - A lookup by `q=key:/works/<id>` with `lang=en` returns one work and its English edition. An unknown id returns no docs, not an error.
+  - A search returns the edition that matched the words, in any language. Use an edition's title only when its `language` has `eng`; otherwise the work's title.
+  - Edition titles can end in a series note, such as "(Dune Chronicles, Book 3)". Drop a trailing parenthesis from them.
+  - Some results have keys ending in `M`. They are editions with no work: leave them out.
+  - Author, cover and year can each be missing.
 
 ### Task 2: Source interface
 - [ ] Define the interface and move TMDB behind it: `films.ts` becomes `sourced.ts`; `filmValues` takes the source's field list; `SOURCE_FIELDS` is per source.
