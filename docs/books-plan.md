@@ -50,10 +50,10 @@
 - [ ] All existing tests pass.
 
 ### Task 3: Open Library client
-- [ ] `createOpenLibrary({ baseUrl, contact, fetch })` with `search` and `get`. Errors: busy, unavailable, not found. 5-second timeout. zod on everything received. At most 8 results.
-- [ ] `User-Agent: PeckingOrder (<contact>)` when a contact is set.
-- [ ] One app-wide spacer: 1 request a second, 3 with a contact. A search still waiting when a newer one from the same person arrives is dropped. Waiting over 3 seconds answers "busy". 429 honours Retry-After.
-- [ ] 10-minute, size-capped cache of search answers.
+- [x] `createOpenLibrary({ baseUrl, contact, fetch })` with `search` and `get`. Errors: busy, unavailable, not found. 5-second timeout. zod on everything received. At most 8 results.
+- [x] `User-Agent: PeckingOrder (<contact>)` when a contact is set.
+- [x] One app-wide spacer: 1 request a second, 3 with a contact. A search still waiting when a newer one from the same person arrives is dropped. Waiting over 3 seconds answers "busy". 429 honours Retry-After.
+- [x] 10-minute, size-capped cache of search answers.
 - [ ] Fake Open Library in `tests/support/`.
 
 ### Task 4: Adding and linking
