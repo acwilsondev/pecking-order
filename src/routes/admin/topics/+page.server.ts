@@ -1,5 +1,6 @@
 import { getConnection } from '#lib/server/connections.ts';
 import { getDb } from '#lib/server/db/app.ts';
+import { SOURCE_IDS } from '#lib/server/db/schema.ts';
 import { attempt, requireAdmin, text } from '#lib/server/http.ts';
 import { listTopics, saveTopic, setTopicArchived, type TopicInput } from '#lib/server/topics.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -30,7 +31,9 @@ function topicInput(form: FormData): TopicInput {
 		doneLabel: text(form, 'doneLabel'),
 		wantLabel: text(form, 'wantLabel'),
 		fields,
-		source: form.has('source') ? (text(form, 'source') === 'tmdb' ? 'tmdb' : null) : undefined
+		source: form.has('source')
+			? (SOURCE_IDS.find((id) => id === text(form, 'source')) ?? null)
+			: undefined
 	};
 }
 

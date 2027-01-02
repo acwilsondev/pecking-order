@@ -19,6 +19,8 @@ group take 7 questions at most.
 - **Suggestions while you type**, so nothing gets added twice. They forgive typos and accents.
 - **Films from [TMDB](#films-from-tmdb)**, if you want: pick one and its release year, director
   and poster come with it.
+- **Books from [Open Library](#books-from-open-library)**, if you want: pick one and its author,
+  first published year and cover come with it.
 - **Compare** your list with someone else's.
 - **For a household or a group of friends.** Passwords or single sign-on. No open sign-up.
 - **Installable** on a phone from the browser. It needs a connection.
@@ -94,6 +96,25 @@ rankings and notes stay.
   people using your app contact TMDB. The app stores no copies.
 - **What is typed** into the add box of such a topic is sent to TMDB by your server, without the
   person's name or account.
+
+## Books from Open Library
+
+A topic such as Books can search [Open Library](https://openlibrary.org) as you type. It needs no
+account or key, and is off until you turn it on: set **Source** to **Open Library** under
+**Admin → Topics**, or use the button under **Admin → Connections**. The topic gets Author and First
+published fields if it has none. Books you added earlier can be linked with **Find on Open
+Library**.
+
+- **Contact email** (optional, under **Admin → Connections**). Open Library asks apps to say who
+  runs them, and then allows 3 requests a second instead of 1. It is sent with every request.
+- **What is typed** into the add box of such a topic is sent to Open Library by your server,
+  without the person's name or account.
+- **Covers** load straight from `covers.openlibrary.org`, so the browsers of the people using your
+  app contact it. The app stores no copies.
+- **Titles** are English where Open Library has an English edition. A search can list the original
+  title, and adding the book takes the English one.
+- **Rolling back** to a version without books shows covers as placeholders, and a book topic can't
+  be edited until its source is None.
 
 ## Settings
 

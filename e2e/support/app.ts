@@ -10,6 +10,7 @@ import { createUser } from '#lib/server/auth/users.ts';
 import { createDb, type Db } from '#lib/server/db/index.ts';
 import type { User } from '#lib/server/db/schema.ts';
 import { freePort } from '../../tests/support/port';
+import { startFakeOpenLibrary, type FakeOpenLibrary } from '../../tests/support/openlibrary';
 import { startFakeTmdb, type FakeTmdb } from '../../tests/support/tmdb';
 
 export { expect };
@@ -82,49 +83,61 @@ export async function startApp(env: Record<string, string>, pickPort = freePort)
 	}
 }
 
-export const test = base.extend<{ tmdb: FakeTmdb; app: App; user: User }>({
-	// eslint-disable-next-line no-empty-pattern
-	tmdb: async ({}, use) => {
-		const fake = await startFakeTmdb();
-		await use(fake);
-		await fake.close();
-	},
-	// Posters come from TMDB's image server, which tests never call either.
-	context: async ({ context }, use) => {
-		await context.route('https://image.tmdb.org/**', (route) =>
-			route.fulfill({ contentType: 'image/svg+xml', body: poster(route.request().url()) })
-		);
-		await use(context);
-	},
-	app: async ({ tmdb }, use) => {
-		const databaseUrl = await emptyDatabase();
-		const { url, stop, errors } = await startApp({
-			DATABASE_URL: databaseUrl,
-			TMDB_TEST_BASE_URL: tmdb.url
-		});
-		const { db, close } = createDb(databaseUrl);
+export const test = base.extend<{ tmdb: FakeTmdb; library: FakeOpenLibrary; app: App; user: User }>(
+	{
+		// eslint-disable-next-line no-empty-pattern
+		library: async ({}, use) => {
+			const fake = await startFakeOpenLibrary();
+			await use(fake);
+			await fake.close();
+		},
+		// eslint-disable-next-line no-empty-pattern
+		tmdb: async ({}, use) => {
+			const fake = await startFakeTmdb();
+			await use(fake);
+			await fake.close();
+		},
+		// Posters come from TMDB's image server, which tests never call either.
+		context: async ({ context }, use) => {
+			await context.route('https://image.tmdb.org/**', (route) =>
+				route.fulfill({ contentType: 'image/svg+xml', body: poster(route.request().url()) })
+			);
+			await context.route('https://covers.openlibrary.org/**', (route) =>
+				route.fulfill({ contentType: 'image/svg+xml', body: poster(route.request().url()) })
+			);
+			await use(context);
+		},
+		app: async ({ tmdb, library }, use) => {
+			const databaseUrl = await emptyDatabase();
+			const { url, stop, errors } = await startApp({
+				DATABASE_URL: databaseUrl,
+				TMDB_TEST_BASE_URL: tmdb.url,
+				OPENLIBRARY_TEST_BASE_URL: library.url
+			});
+			const { db, close } = createDb(databaseUrl);
 
-		await use({ url, db, stop });
+			await use({ url, db, stop });
 
-		await close();
-		await stop();
-		expect(errors(), 'the server logged errors').toBe('');
-	},
-	baseURL: async ({ app }, use) => {
-		await use(app.url);
-	},
-	/** A signed-in admin, so `page` starts inside the app. */
-	user: async ({ app, context }, use) => {
-		const user = await createUser(app.db, {
-			username: 'alex',
-			displayName: 'Alex',
-			password: PASSWORD,
-			isAdmin: true
-		});
-		await signInAs(context, app, user);
-		await use(user);
+			await close();
+			await stop();
+			expect(errors(), 'the server logged errors').toBe('');
+		},
+		baseURL: async ({ app }, use) => {
+			await use(app.url);
+		},
+		/** A signed-in admin, so `page` starts inside the app. */
+		user: async ({ app, context }, use) => {
+			const user = await createUser(app.db, {
+				username: 'alex',
+				displayName: 'Alex',
+				password: PASSWORD,
+				isAdmin: true
+			});
+			await signInAs(context, app, user);
+			await use(user);
+		}
 	}
-});
+);
 
 export async function signInAs(context: BrowserContext, app: App, user: User): Promise<void> {
 	const { token } = await createSession(app.db, user.id);

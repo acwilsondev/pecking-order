@@ -316,3 +316,23 @@ describe('upgrading a database from before the rating setting', () => {
 		}
 	});
 });
+
+describe('upgrading a database that has a TMDB key', () => {
+	it('keeps the key and adds an empty contact', async () => {
+		const url = await emptyDatabase();
+		// The schema before books: ten migrations.
+		await migrateFirst(url, 10);
+		const sql = postgres(url, { max: 1, onnotice: () => {} });
+		try {
+			await sql`insert into connections (provider, api_key, status) values ('tmdb', 'key', 'ok')`;
+
+			await runMigrations(url);
+
+			expect(await sql`select provider, api_key, status, contact from connections`).toEqual([
+				{ provider: 'tmdb', api_key: 'key', status: 'ok', contact: null }
+			]);
+		} finally {
+			await sql.end();
+		}
+	});
+});

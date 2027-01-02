@@ -79,7 +79,9 @@ export const topics = pgTable('topics', {
 
 export const connections = pgTable('connections', {
 	provider: text('provider').primaryKey(),
-	apiKey: text('api_key').notNull(),
+	apiKey: text('api_key'),
+	/** Who runs the app, for a service that asks. Only Open Library's row has one. */
+	contact: text('contact'),
 	status: text('status', { enum: ['ok', 'refused', 'unreachable'] }).notNull(),
 	checkedAt: timestamp('checked_at', { withTimezone: true }),
 	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()

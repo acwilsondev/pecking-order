@@ -5,37 +5,33 @@
  */
 import { and, asc, eq, lt, sql } from 'drizzle-orm';
 import { createLimiter } from './auth/rate-limit.ts';
-import { getConnection, withTmdb } from './connections.ts';
+import { SOURCE_INFO } from '../sources.ts';
 import type { Db } from './db/index.ts';
 import { items, type FieldValues, type Item, type SourceId, type Topic } from './db/schema.ts';
 import { InputError, NotFound } from './errors.ts';
 import { findExact, getItem, nameKey } from './items.ts';
 import { describeError } from './log.ts';
-import { filmDetails, SOURCES, TMDB_PROBLEMS, type Details } from './sources.ts';
-import { TmdbError, type Film, type Tmdb } from './tmdb.ts';
+import { filmDetails, SOURCES, type Details, type SearchAnswer } from './sources.ts';
+import { TmdbError, type Tmdb } from './tmdb.ts';
 import { assertOpen, assertStillOpen, getTopic } from './topics.ts';
 
 /** Searches, not requests to the app: each one is passed on to TMDB. */
 export const searches = createLimiter({ max: 40, windowMs: 10_000 });
 
-export type SearchAnswer = { results: Film[]; problem: string | null };
-
 export const canSearch = async (db: Db, topic: Topic): Promise<boolean> =>
-	!topic.archived &&
-	// Only TMDB needs a key.
-	(topic.source === 'openlibrary' || (topic.source === 'tmdb' && Boolean(await getConnection(db))));
+	!topic.archived && topic.source !== null && SOURCES[topic.source].ready(db);
 
-/** Films matching the words. A problem at TMDB is a line to show, never an error. */
-export async function searchFilms(db: Db, query: string): Promise<SearchAnswer> {
+/** What the topic's source has for the words, for one person. */
+export async function searchSource(
+	db: Db,
+	source: SourceId,
+	query: string,
+	who: string
+): Promise<SearchAnswer> {
 	// Characters, not UTF-16 units, so an emoji is never cut in half.
 	const words = [...query.trim()].slice(0, 200).join('');
-	if ([...words].length < 2) return { results: [], problem: null };
-	try {
-		return { results: (await withTmdb(db, (t) => t.search(words))) ?? [], problem: null };
-	} catch (error) {
-		if (!(error instanceof TmdbError)) throw error;
-		return { results: [], problem: TMDB_PROBLEMS[error.problem] };
-	}
+	if ([...words].length < SOURCE_INFO[source].minLength) return { results: [], problem: null };
+	return SOURCES[source].search(db, words, who);
 }
 
 /** The ids a topic already has from one source. */

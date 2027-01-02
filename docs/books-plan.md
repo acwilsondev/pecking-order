@@ -55,20 +55,25 @@
 - [x] `User-Agent: PeckingOrder (<contact>)` when a contact is set.
 - [x] One app-wide spacer: 1 request a second, 3 with a contact. A search still waiting when a newer one from the same person arrives is dropped. Waiting over 3 seconds answers "busy". 429 honours Retry-After.
 - [x] 10-minute, size-capped cache of search answers.
-- [ ] Fake Open Library in `tests/support/`.
+- [x] Fake Open Library in `tests/support/`.
 
 ### Task 4: Adding and linking
-- [ ] Migration for `connections`, tested on a database from current `main`.
-- [ ] `GET /t/[slug]/suggest/source?q=` replaces `suggest/tmdb`.
-- [ ] Add, link, unlink and "Is it this one?" work for both sources. A topic with items linked to another source can still link new ones.
+- [x] Migration for `connections`, tested on a database from current `main`.
+- [x] `GET /t/[slug]/suggest/source?q=` replaces `suggest/tmdb`.
+- [x] Add, link, unlink and "Is it this one?" work for both sources. A topic with items linked to another source can still link new ones.
 
 ### Task 5: Screens
-- [ ] Topic form: Source is None, TMDB or Open Library. Connections: Open Library card with topic buttons (with Undo) and the contact email.
-- [ ] Add box: "From Open Library", 3 characters, 600 ms pause. TMDB keeps 2 and 250 ms.
-- [ ] `Poster.svelte` takes the item's source. Covers: `https://covers.openlibrary.org/b/id/<id>-M.jpg?default=false`, `S` for small boxes.
-- [ ] "Find on Open Library" and Unlink on the item page. About page credits Open Library.
-- [ ] Browser tests: add a book and rank it; add by hand while Open Library is down; link an existing book.
+- [x] Topic form: Source is None, TMDB or Open Library. Connections: Open Library card with topic buttons (with Undo) and the contact email.
+- [x] Add box: "From Open Library", 3 characters, 600 ms pause. TMDB keeps 2 and 250 ms.
+- [x] `Poster.svelte` takes the item's source. Covers: `https://covers.openlibrary.org/b/id/<id>-M.jpg?default=false`, `S` for small boxes.
+- [x] "Find on Open Library" and Unlink on the item page. About page credits Open Library.
+- [x] Browser tests: add a book and rank it; add by hand while Open Library is down; link an existing book.
 
 ### Task 6: Docs and proof
-- [ ] README: turning books on, the contact email, what is sent to Open Library, that covers load from it.
-- [ ] All checks and tests. Screenshots of changed screens, light and dark, at 390px.
+- [x] README: turning books on, the contact email, what is sent to Open Library, that covers load from it.
+- [x] All checks and tests. Screenshots of changed screens, light and dark, at 390px.
+
+## Where the build differs
+
+- `search` and `ready` are on the source interface; image addresses and wording are in `src/lib/sources.ts`, which the browser can use.
+- `useTmdb` and `undoTmdb` remain as short forms of `useSource` and `undoSource`.

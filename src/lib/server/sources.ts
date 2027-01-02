@@ -1,8 +1,8 @@
 /**
- * The places an item can come from, and what differs between them. Searching joins this with the
- * routes that use it, and image addresses with the screens.
+ * The places an item can come from, and what differs between them. What only the screens need is
+ * in `#lib/sources.ts`.
  */
-import { withTmdb } from './connections.ts';
+import { getConnection, getContact, withTmdb } from './connections.ts';
 import type { Db } from './db/index.ts';
 import type { FieldDef, SourceId } from './db/schema.ts';
 import { InputError } from './errors.ts';
@@ -19,11 +19,30 @@ export type Details = {
 	values: Record<string, string | number | null>;
 };
 
+/** One thing a search found. */
+export type Found = {
+	sourceId: string;
+	title: string;
+	originalTitle: string | null;
+	/** Its year, or its author and year. */
+	line: string;
+	posterPath: string | null;
+};
+
+export type SearchAnswer = { results: Found[]; problem: string | null };
+
+const line = (...parts: (string | number | null)[]) =>
+	parts.filter((part) => part !== null).join(' · ');
+
 export type Source = {
 	/** What the source's things are called. */
 	thing: string;
 	/** The fields its details are kept in, under the topic's own field keys. */
 	fields: FieldDef[];
+	/** Whether it is set up. */
+	ready(db: Db): Promise<boolean>;
+	/** A problem there is a line to show, never an error. */
+	search(db: Db, query: string, who: string): Promise<SearchAnswer>;
 	/** Says what went wrong as an `InputError`, fit to show the person adding or linking. */
 	get(db: Db, sourceId: string): Promise<Details>;
 };
@@ -49,6 +68,25 @@ const tmdb: Source = {
 		{ key: 'year', label: 'Release year', type: 'number' },
 		{ key: 'director', label: 'Director', type: 'text' }
 	],
+	ready: async (db) => Boolean(await getConnection(db)),
+	async search(db, query) {
+		try {
+			const films = (await withTmdb(db, (client) => client.search(query))) ?? [];
+			return {
+				results: films.map((film) => ({
+					sourceId: `${film.tmdbId}`,
+					title: film.title,
+					originalTitle: film.originalTitle,
+					line: line(film.year, film.originalTitle),
+					posterPath: film.posterPath
+				})),
+				problem: null
+			};
+		} catch (error) {
+			if (!(error instanceof TmdbError)) throw error;
+			return { results: [], problem: TMDB_PROBLEMS[error.problem] };
+		}
+	},
 	async get(db, sourceId) {
 		let film;
 		try {
@@ -65,16 +103,40 @@ const tmdb: Source = {
 	}
 };
 
-export function openLibrarySource(client: () => OpenLibrary = createOpenLibrary): Source {
+const openLibraryClient = async (db: Db) => createOpenLibrary({ contact: await getContact(db) });
+
+export function openLibrarySource(
+	client: (db: Db) => Promise<OpenLibrary> = openLibraryClient
+): Source {
 	return {
 		thing: 'book',
 		fields: [
 			{ key: 'author', label: 'Author', type: 'text' },
 			{ key: 'year', label: 'First published', type: 'number' }
 		],
-		async get(_db, sourceId) {
+		ready: async () => true,
+		async search(db, query, who) {
 			try {
-				const book = await client().book(sourceId);
+				// Null when the same person has typed on since.
+				const books = (await (await client(db)).search(query, who)) ?? [];
+				return {
+					results: books.map((book) => ({
+						sourceId: book.id,
+						title: book.title,
+						originalTitle: book.originalTitle,
+						line: line(book.author, book.year, book.originalTitle),
+						posterPath: book.coverId === null ? null : `${book.coverId}`
+					})),
+					problem: null
+				};
+			} catch (error) {
+				if (!(error instanceof OpenLibraryError)) throw error;
+				return { results: [], problem: error.message };
+			}
+		},
+		async get(db, sourceId) {
+			try {
+				const book = await (await client(db)).book(sourceId);
 				return {
 					sourceId: book.id,
 					title: book.title,

@@ -113,12 +113,20 @@
 	{/key}
 	<div class="versus">
 		<button data-testid="new-item" onclick={() => reply('new')}>
-			{#if data.topic.posters}<Poster path={data.item.posterPath} width={92} />{/if}
+			{#if data.topic.posters}<Poster
+					path={data.item.posterPath}
+					source={data.item.source}
+					width={92}
+				/>{/if}
 			<strong>{data.item.name}</strong>
 			<small>{data.item.subtitle}</small>
 		</button>
 		<button data-testid="opponent" onclick={() => reply('existing')}>
-			{#if data.topic.posters}<Poster path={opponent.posterPath} width={92} />{/if}
+			{#if data.topic.posters}<Poster
+					path={opponent.posterPath}
+					source={opponent.source}
+					width={92}
+				/>{/if}
 			<strong data-testid="opponent-name">{opponent.name}</strong>
 			<small>{opponent.subtitle}</small>
 		</button>
@@ -141,7 +149,11 @@
 {:else if step === 'done' && placed}
 	<h1 tabindex="-1" {@attach focusWhenLive}>{data.item.name}</h1>
 	<div class="card placed" data-testid="placed">
-		{#if data.topic.posters}<Poster path={data.item.posterPath} width={92} />{/if}
+		{#if data.topic.posters}<Poster
+				path={data.item.posterPath}
+				source={data.item.source}
+				width={92}
+			/>{/if}
 		<Rating bucket={placed.bucket} score={placed.score} big />
 		<span>#{placed.rank} of {placed.total} in {data.topic.name}</span>
 		{#if placed.score === null && page.data.user?.ratingDisplay === 'score'}

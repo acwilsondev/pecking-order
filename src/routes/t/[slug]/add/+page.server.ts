@@ -15,7 +15,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	requireUser(locals);
 	const topic = await topicOr404(getDb(), params.slug);
 	if (topic.archived) redirect(303, topicPath(topic.slug));
-	return { topic, tmdb: await canSearch(getDb(), topic) };
+	return { topic, searchable: await canSearch(getDb(), topic) };
 };
 
 const cards = (topic: Topic, matches: Item[]) =>
@@ -23,7 +23,8 @@ const cards = (topic: Topic, matches: Item[]) =>
 		id: item.id,
 		name: item.name,
 		subtitle: subtitle(topic.fields, item.fields),
-		posterPath: item.posterPath
+		posterPath: item.posterPath,
+		source: item.source
 	}));
 
 /** Where to go once the item is settled: rank it now, or keep it for later. */
@@ -47,26 +48,26 @@ export const actions: Actions = {
 		const fields = Object.fromEntries(
 			topic.fields.map((def) => [def.key, text(form, `field.${def.key}`)])
 		);
-		const typed = { name, fields, intent, tmdbId: null as string | null };
+		const typed = { name, fields, intent, sourceId: null as string | null };
 
 		// Back from "Is it this one?": the form again, with what was typed.
 		if (form.has('back')) return { ...typed, matches: null };
 
 		return attempt(async () => {
-			const tmdbId = text(form, 'tmdbId');
-			if (tmdbId) {
-				// The browser sends which film; what it is comes from TMDB.
+			const sourceId = text(form, 'sourceId');
+			if (sourceId) {
+				// The browser sends which one; what it is comes from the source.
 				const linkTo = text(form, 'linkTo');
 				if (linkTo) {
 					const item = await itemOf(getDb(), topic, linkTo);
-					await linkItem(getDb(), item.id, Number(tmdbId));
+					await linkItem(getDb(), item.id, sourceId);
 					return proceed(user.id, topic, item.id, intent);
 				}
-				const result = await addFromSource(getDb(), user.id, topic.id, Number(tmdbId), {
+				const result = await addFromSource(getDb(), user.id, topic.id, sourceId, {
 					confirmedNew: form.has('confirmedNew')
 				});
 				if (result.kind !== 'ask') return proceed(user.id, topic, result.item.id, intent);
-				return { ...typed, tmdbId, matches: cards(topic, result.matches) };
+				return { ...typed, sourceId, matches: cards(topic, result.matches) };
 			}
 
 			const chosen = text(form, 'itemId');
